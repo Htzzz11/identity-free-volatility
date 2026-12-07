@@ -16,6 +16,13 @@ CKPT_EVERY calls and at each epoch end). Kill the process whenever you like.
 
 Only calls longer than MAX_TRAIN_CHUNKS chunks are subsampled, and only in
 training (1.4% of DEC calls). Validation and test always read the full call.
+
+target="residual" is M1: the model is trained on v - STPEV and STPEV is added
+back to its output, so predictions stay on the log-volatility scale and are
+scored like every other model. STPEV here is the ticker mean over the split's
+history (train + val), the same number baselines/historical.py predicts for
+the test quarter and the same residual scripts/analysis/m2.py uses. Results
+go to their own model name, so the two targets never mix.
 """
 from __future__ import annotations
 
@@ -34,6 +41,7 @@ from . import chunks as chunk_cache
 from . import hier
 
 NAME = "hier_e2e_deberta"
+NAMES = {"raw": NAME, "residual": NAME + "_m1"}
 EPOCHS, ACCUM, CKPT_EVERY = 3, 4, 100
 LR_ENCODER, LR_TOP, WEIGHT_DECAY, WARMUP = 1e-5, 1e-4, 0.01, 0.1
 MAX_TRAIN_CHUNKS = 40
@@ -110,22 +118,32 @@ def predict(model: E2E, toks, idx, vectors: bool = False) -> torch.Tensor:
         return torch.stack([model(toks[i], vectors=vectors, batch=32).float() for i in idx])
 
 
-def _quarter_dir(corpus: Corpus, seed: int) -> Path:
-    return RESULTS / "preds_partial" / corpus.name / NAME / f"seed{seed}"
+def stpev_base(corpus: Corpus, test: str) -> np.ndarray:
+    """STPEV for every call under this split: the mean label of the call's ticker
+    over train + val (PEV for a ticker with no history). For test calls this is
+    exactly baselines.historical.stpev; nothing from the test quarter enters."""
+    tr, va, _ = corpus.masks(test)
+    hist = corpus.frame[tr | va]
+    own = hist.groupby("ticker")[LABELS].mean().reindex(corpus.frame["ticker"]).to_numpy(dtype=float)
+    return np.where(np.isnan(own), hist[LABELS].mean().to_numpy(dtype=float), own)
 
 
-def finished(corpus: Corpus, seed: int) -> list[str]:
-    return sorted(p.stem for p in _quarter_dir(corpus, seed).glob("*.parquet"))
+def _quarter_dir(corpus: Corpus, seed: int, target: str = "raw") -> Path:
+    return RESULTS / "preds_partial" / corpus.name / NAMES[target] / f"seed{seed}"
+
+
+def finished(corpus: Corpus, seed: int, target: str = "raw") -> list[str]:
+    return sorted(p.stem for p in _quarter_dir(corpus, seed, target).glob("*.parquet"))
 
 
 def run_quarter(corpus: Corpus, toks, frozen, test: str, seed: int, device, log=print,
-                max_train: int | None = None, max_eval: int | None = None) -> None:
+                max_train: int | None = None, max_eval: int | None = None, target: str = "raw") -> None:
     """max_train / max_eval shrink the quarter for smoke tests only."""
     from transformers import AutoTokenizer
 
-    out_dir = _quarter_dir(corpus, seed)
+    out_dir = _quarter_dir(corpus, seed, target)
     out_dir.mkdir(parents=True, exist_ok=True)
-    ckpt_dir = REPO / "checkpoints" / corpus.name / NAME / f"seed{seed}" / test
+    ckpt_dir = REPO / "checkpoints" / corpus.name / NAMES[target] / f"seed{seed}" / test
     ckpt_dir.mkdir(parents=True, exist_ok=True)
     last, best_file, init_file = ckpt_dir / "last.pt", ckpt_dir / "best.pt", ckpt_dir / "init.pt"
 
@@ -135,7 +153,8 @@ def run_quarter(corpus: Corpus, toks, frozen, test: str, seed: int, device, log=
         tr_idx = tr_idx[:max_train]
     if max_eval:
         va_idx, te_idx = va_idx[:max_eval], te_idx[:max_eval]
-    y = torch.as_tensor(corpus.y, dtype=torch.float32, device=device)
+    base = stpev_base(corpus, test) if target == "residual" else np.zeros_like(corpus.y)
+    y = torch.as_tensor(corpus.y - base, dtype=torch.float32, device=device)   # what the model is trained on
 
     # step 1: top trained on frozen chunk vectors (saved so a resume reuses the same start)
     if init_file.exists():
@@ -170,7 +189,7 @@ def run_quarter(corpus: Corpus, toks, frozen, test: str, seed: int, device, log=
         model.load_state_dict(state["model"]); opt.load_state_dict(state["opt"]); sched.load_state_dict(state["sched"])
         epoch0, pos0, best_val, best_epoch = state["epoch"], state["pos"], state["best_val"], state["best_epoch"]
         log(f"  {test}: resumed at epoch {epoch0 + 1}, call {pos0}/{len(tr_idx)}")
-    log(f"  {test}: train {len(tr_idx)} val {len(va_idx)} test {len(te_idx)}, frozen val mse {init['val']:.4f}")
+    log(f"  {test}: target {target}, train {len(tr_idx)} val {len(va_idx)} test {len(te_idx)}, frozen val mse {init['val']:.4f}")
 
     def save_last(epoch, pos):
         tmp = ckpt_dir / "last.tmp"
@@ -219,6 +238,8 @@ def run_quarter(corpus: Corpus, toks, frozen, test: str, seed: int, device, log=
         top.load_state_dict(init["top"])
         model = _new_model(top, tok.pad_token_id, device)
     pred = (predict(model, toks, te_idx) * sd + mu).cpu().numpy()
+    if target == "residual":
+        pred = (pred + base[te_idx]).astype(pred.dtype)   # back to log volatility
     vec = predict(model, toks, te_idx, vectors=True).cpu().numpy()
     mse = ((pred - corpus.y[te_idx]) ** 2).mean(axis=0)
     log(f"  {test}: DONE best epoch {best_epoch} val {best_val:.4f} test mse {np.round(mse, 3)} mean {mse.mean():.3f}")
@@ -232,9 +253,9 @@ def run_quarter(corpus: Corpus, toks, frozen, test: str, seed: int, device, log=
         f.unlink(missing_ok=True)
 
 
-def report(corpus: Corpus, seed: int) -> pd.DataFrame | None:
+def report(corpus: Corpus, seed: int, target: str = "raw") -> pd.DataFrame | None:
     """Every model scored on the quarters this run has finished (mean over seeds)."""
-    files = sorted(_quarter_dir(corpus, seed).glob("*.parquet"))
+    files = sorted(_quarter_dir(corpus, seed, target).glob("*.parquet"))
     if not files:
         return None
     ours = pd.concat([pd.read_parquet(f) for f in files], ignore_index=True)
@@ -248,7 +269,7 @@ def report(corpus: Corpus, seed: int) -> pd.DataFrame | None:
         by_q = se.groupby(p["test"]).mean()
         return by_q.mean().mean(), len(p)
 
-    rows = [{"model": f"{NAME} (1 seed)", "mse": score(ours)[0], "n": len(ours)}]
+    rows = [{"model": f"{NAMES[target]} (1 seed)", "mse": score(ours)[0], "n": len(ours)}]
     for d in sorted((RESULTS / "preds" / corpus.name).iterdir()):
         s = [score(pd.read_parquet(f)) for f in sorted(d.glob("seed*.parquet"))]
         if s:
