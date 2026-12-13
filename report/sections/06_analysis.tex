@@ -1,0 +1,15 @@
+% Owner: Tianzhi (per the proposal), all to contribute. The template REQUIRES qualitative evaluation.
+\section{Analysis}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.72\textwidth]{figures/identity_vs_mse.pdf}
+\caption{Error against reliance on identity on DEC. The dashed vertical line marks the share of variance that the ticker explains in the true labels (0.36).}
+\label{fig:identity}
+\end{figure}
+
+\textbf{Lower error goes with more identity.} Figure~\ref{fig:identity} places every model by its error and by the share of its predictions that the ticker explains. Models with a lower MSE tend to lie further to the right. Fine-tuning moves our model in this direction. A useful identity-free model would instead appear at the lower left. \todo{Shawn, Tianzhi}{add M1 and M3 to the figure.}
+
+\textbf{Where fine-tuning helps.} The end-to-end model beats STPEV in three quarters, all in 2022 (Q1, Q2 and Q4). \todo{Tianzhi}{check whether these are the quarters where market-wide volatility moved away from its history. If so, the gain is about the date and not the company or the call.}
+
+\textbf{Error analysis.} \todo{Tianzhi}{(1) error by sector; (2) prepared remarks against Q\&A, if time allows; (3) two or three calls where the identity-free model departs most from the company mean, with a short description of what was said and whether the move was right. Describe the calls in our own words: transcripts may not be redistributed.}

@@ -1,0 +1,67 @@
+# Final report
+
+Draft of the COMS 4705 final report, on the branch `final-report`. Everyone (and
+everyone's agent) works on this branch. Built from the official template.
+
+**Deadline:** 17 December according to our proposal. Confirm the date and time on Gradescope/Ed.
+
+## Rules from the template
+
+- 6 to 8 pages including title, abstract, figures and tables. Page 9 onward is not graded.
+  References and team contributions do not count. No appendix.
+- The PDF must use this template. One submission per team, tag all members.
+- Code goes to Gradescope as a zip of at most 1 MB, without data or checkpoints.
+- A qualitative analysis is required (Section 6).
+- The report should show that we used the mentor's feedback on the proposal and the milestone.
+- Reports are posted on the course website unless we opt out in a private Ed post.
+
+## How to work here
+
+1. `git fetch && git switch final-report && git pull --rebase` before you start.
+2. One file per section in `sections/`. Edit your own files, commit small, push often.
+   Tell the others before you edit a file you do not own.
+3. Open items are `\todo{Owner}{...}` and `\tbd` (red in the PDF). List them with
+   `grep -rnE '\\(todo|tbd)' report/sections`. Delete the macro when the item is done.
+4. Only write numbers that come from a saved prediction file or a script in this repo. Never
+   fill a gap with an estimate. DEC numbers: `uv run python report/numbers/make_numbers.py`.
+5. Never commit transcript text, or anything under `data/` or `results/`. This repo is public.
+6. Build: `cd report && tectonic main.tex` (or upload the folder to Overleaf). The PDF is not in git.
+
+## Open items
+
+Owners follow the split in the proposal. Change them if that is wrong.
+
+| Owner | Item | File |
+|:--|:--|:--|
+| Shawn | End-to-end M1, 3 seeds: numbers and whether H1 holds | `05_results` |
+| Shawn | M2 in our model, or keep the ridge version as final | `03_approach` |
+| Shawn | Frozen model on STRUX, or drop the row | `05_results` |
+| Shawn | Architecture diagram (optional) | `03_approach` |
+| Tianzhi | M3 results over lambda: probes, residual MSE, ticker R2, whether H2 holds | `05_results` |
+| Tianzhi | Frozen + M1 row, and the standard model on the final probe split | `05_results` |
+| Tianzhi | M3 training details | `03_approach`, `04_experiments` |
+| Tianzhi | Error analysis: sector, example calls, the 2022 quarters | `06_analysis` |
+| Songhan | TF-IDF on the residual target and with names masked | `05_results` |
+| Songhan | Abstract, introduction, final pass on length and wording | `00`, `01` |
+| All | Conclusion, own line in team contributions | `07`, `08` |
+
+Promised in the milestone but not in the draft yet. Do them or say in one line why not:
+probe control task and MDL, unseen-company split, Diebold-Mariano tests (the draft has
+intervals from resampling companies instead), name masking.
+
+## Correction to the milestone
+
+The milestone said that end-to-end training beat the frozen model in "9 of 10 quarters". That count
+was wrong. On those 10 quarters it is 7 with the same seed (2021), or 5 against the 3-seed mean of the
+frozen model. The final number, with 3 seeds each, is **7 of 12**. The MSE values were right.
+
+## Where the numbers come from
+
+| Numbers | Source |
+|:--|:--|
+| Table 1, Figure 1, intervals, quarter counts | `report/numbers/make_numbers.py` |
+| Table 2 (STRUX) | `scripts/run_baselines.py --corpus strux` |
+| Table 3 (M1 and M2, ridge) | `scripts/analysis/m2.py openai` |
+| Table 4 (erasure) | `scripts/analysis/erasure.py`, PR #5 |
+| Table 4 (77.3% and 83.3%) | `scripts/probe_ticker.py`, PR #3 |
+| Ticker R2 of the true labels | `scripts/analysis/r2.py` |

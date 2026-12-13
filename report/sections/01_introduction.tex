@@ -1,0 +1,23 @@
+% Owner: Songhan.
+\section{Introduction}
+
+Public companies hold a call with investors every quarter to discuss their results. The stock often moves sharply afterwards, and a long line of work predicts the size of that move, the post-earnings volatility, from the transcript~\cite{qin2019what,yang2020html,sawhney-etal-2020-voltage,cao2024eccanalyzer}. The appeal is clear: if the words of a call carry information about risk, a language model should be able to read it.
+
+Yu et al.~\cite{yu2025same} show that much of this apparent success has a simpler source. Some companies are always more volatile than others. A baseline with no training, which predicts the mean of a company's own past post-earnings volatility (STPEV), beats every transcript model they test. Replacing each transcript embedding with one random vector per company gives about the same accuracy as the real embedding. Transcript models therefore behave like a company lookup table.
+
+This leaves a question open. A model that takes the identity shortcut tells us little about what the call itself says, because the shortcut may hide a weaker signal underneath. We ask: \emph{after company identity is removed, how much volatility signal does a call carry, and does training against the shortcut recover signal that standard training hides?}
+
+The question is difficult for two reasons. Identity is present everywhere in a transcript, in names, products and speaking style, so masking names is unlikely to be enough. Its absence is also hard to prove. Adversarial training can drive its own classifier to chance while a new classifier still recovers the attribute~\cite{elazar2018adversarial}. A claim of removal needs stronger evidence than one failed probe.
+
+We attack the shortcut in three places: in the target (M1, predict the deviation from the company mean), in the input (M2, compare a call with the previous call of the same company) and in the representation (M3, an adversary that tries to name the company). We test three hypotheses, the last one revised after feedback on our proposal:
+\begin{itemize}
+  \item \textbf{H1.} A model trained on the residual target beats STPEV.
+  \item \textbf{H2.} Adversarial training lowers the accuracy of a fresh ticker probe without raising the error on the residual target.
+  \item \textbf{H3.} With the same two calls as input, subtracting them works better than concatenating them.
+\end{itemize}
+
+\textbf{Contributions.}
+(1) We reproduce the baselines of Yu et al.\ on DEC and extend them to 172 companies in STRUX, with volatility labels that we build and validate.
+(2) We implement a hierarchical DeBERTa model and train it end to end on full transcripts. Fine-tuning helps, but it also makes the predictions more dependent on the company.
+(3) We show that linear erasure hides identity in frozen embeddings without fully removing it, and that erasing it removes most of their predictive value.
+(4) \todo{Shawn, Tianzhi}{main finding of end-to-end M1 and of M3, one sentence each.}

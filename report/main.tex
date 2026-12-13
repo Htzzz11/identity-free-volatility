@@ -1,0 +1,110 @@
+\documentclass{article}
+
+\PassOptionsToPackage{numbers}{natbib}
+\usepackage[final]{neurips_2019}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{amsfonts}
+\usepackage{amsmath}
+\usepackage{nicefrac}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{xparse}
+
+\newif\ifshowinstructions
+\showinstructionstrue
+% HIDE INSTRUCTIONS: uncomment the next line before compiling your submission.
+\showinstructionsfalse
+
+\newcommand{\note}[1]{\ifshowinstructions#1\fi}
+\NewDocumentEnvironment{instructions}{+b}
+  {\ifshowinstructions #1\par\fi}
+  {}
+
+\NewDocumentCommand{\projecttitle}{m m m O{} O{}}{%
+  \title{%
+    #1\\[0.7em]
+    {\normalsize\normalfont
+      Columbia COMS 4705 Final Project
+    }\\[0.8em]
+    \parbox{0.95\textwidth}{%
+      \normalfont\small\centering
+
+      \textbf{Keywords:} \textit{#2}
+      \par\vspace{0.4em}
+
+      \textbf{TA Mentor:} #3%
+
+      \if\relax\detokenize{#4}\relax\else
+        \par\vspace{0.4em}
+        \textbf{External Collaborators:} #4%
+      \fi
+
+      \if\relax\detokenize{#5}\relax\else
+        \par\vspace{0.4em}
+        \textbf{Sharing Project:} #5%
+      \fi
+      \par
+    }%
+  }%
+}
+
+% ---- TODO macros. \todo{Owner}{what is missing}; \tbd marks an empty table cell.
+% Before submitting: no \todo or \tbd may be left (see README.md).
+\newcommand{\todo}[2]{\textcolor{red}{[\textbf{TODO #1:} #2]}}
+\newcommand{\tbd}{\textcolor{red}{TBD}}
+\newcommand{\Roos}{R^2_{\text{oos}}}
+\newcommand{\rhow}{\rho_{w}}
+\newcommand{\Rtick}{R^2_{\text{ticker}}}
+
+%%%%%%
+
+\projecttitle
+  {Same Company, Different Quarter: Isolating Call-Specific Volatility Signal in Earnings Call Transcripts}
+  {volatility prediction, domain-adversarial training, probing, financial NLP}
+  {Dean Casey}
+  []
+  []
+
+\author{
+  Yanshengtian Dong \\
+  Department of Computer Science \\
+  Columbia University \\
+  \texttt{yd2920@columbia.edu}
+  \And
+  Songhan Wu \\
+  Department of Computer Science \\
+  Columbia University \\
+  \texttt{sw4252@columbia.edu}
+  \And
+  Tianzhi Hou \\
+  Department of Computer Science \\
+  Columbia University \\
+  \texttt{th3258@columbia.edu}
+}
+
+\begin{document}
+
+\maketitle
+
+\input{sections/00_abstract}
+\input{sections/01_introduction}
+\input{sections/02_related_work}
+\input{sections/03_approach}
+\input{sections/04_experiments}
+\input{sections/05_results}
+\input{sections/06_analysis}
+\input{sections/07_conclusion}
+
+\newpage
+\input{sections/08_contributions}
+
+\bibliographystyle{unsrt}
+\bibliography{references}
+
+\end{document}

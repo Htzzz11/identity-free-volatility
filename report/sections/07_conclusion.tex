@@ -1,0 +1,8 @@
+% Owner: all. Write after the M1 and M3 results are final.
+\section{Conclusion}
+
+Company identity is easy to read from every text representation we tested, and standard training uses it. Fine-tuning a full transcript model lowers its error but ties its predictions more closely to the company, and it does not reach the company's own historical mean. Linear erasure shows that removing identity from frozen embeddings also removes most of what made them useful. \todo{all}{answer to the research question once M1 and M3 are in. A clean null result is a valid answer: say what was tested and how sure we are.}
+
+\textbf{Limitations.} DEC has 90 companies and 1,080 test calls, so small effects are hard to detect. Our STRUX subset misses companies that were delisted or acquired, because their prices are no longer available. A 30-day label window can extend past the start of the test quarter for calls late in a quarter; the protocol is that of Yu et al.\ and affects all models alike. The language models that wrote the summaries were trained after these calls took place and may carry hindsight. We did not mask company names, and we did not tune the hyperparameters of the end-to-end model. \todo{all}{update if any of this changes.}
+
+\textbf{Future work.} \todo{all}{one or two sentences, for example an unseen-company split and M3 on the fine-tuned encoder.}
