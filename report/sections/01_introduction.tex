@@ -20,4 +20,4 @@ We attack the shortcut in three places: in the target (M1, predict the deviation
 (1) We reproduce the baselines of Yu et al.\ on DEC and extend them to 172 companies in STRUX, with volatility labels that we build and validate.
 (2) We implement a hierarchical DeBERTa model and train it end to end on full transcripts. Fine-tuning helps, but it also makes the predictions more dependent on the company.
 (3) We show that linear erasure hides identity in frozen embeddings without fully removing it, and that erasing it removes most of their predictive value.
-(4) \todo{Shawn, Tianzhi}{main finding of end-to-end M1 and of M3, one sentence each.}
+(4) We find no support for H1 or H3: given the company mean, our hierarchical model gains nothing from the text of a call or from its change since the previous call. \todo{Tianzhi}{main finding of M3 (H2), one sentence.}

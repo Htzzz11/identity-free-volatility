@@ -26,20 +26,22 @@ Haiku summary + MLP & 0.287$\pm$.002 & 0.573 & 0.261 & 0.178 & 0.136 & $-0.138$ 
 \multicolumn{9}{@{}l}{\emph{Our hierarchical model}} \\
 Frozen encoder & 0.293$\pm$.007 & 0.569 & 0.264 & 0.191 & 0.149 & $-0.161$ & $-0.026$ & 0.38 \\
 End to end & 0.279$\pm$.002 & 0.554 & 0.253 & 0.172 & 0.136 & $-0.104$ & 0.004 & 0.53 \\
-End to end + M1 & \tbd & \tbd & \tbd & \tbd & \tbd & \tbd & \tbd & \tbd \\
-Frozen + M1 & \tbd & \tbd & \tbd & \tbd & \tbd & \tbd & \tbd & \tbd \\
+End to end + M1 \textcolor{red}{(2 of 3 seeds)} & 0.256 & 0.539 & 0.230 & 0.151 & 0.106 & $-0.016$ & $-0.105$ & 0.92 \\
+Frozen + M1 & 0.254$\pm$.002 & 0.540 & 0.225 & 0.145 & 0.104 & $-0.005$ & $-0.097$ & 0.95 \\
+Frozen + M1 + M2, difference & 0.260$\pm$.002 & 0.551 & 0.229 & 0.147 & 0.114 & $-0.031$ & $-0.124$ & 0.91 \\
+Frozen + M1, concatenation & 0.254$\pm$.004 & 0.542 & 0.227 & 0.142 & 0.108 & $-0.008$ & $-0.075$ & 0.93 \\
 Frozen + M1 + M3 & \tbd & \tbd & \tbd & \tbd & \tbd & \tbd & \tbd & \tbd \\
 \midrule
 True labels & & & & & & & & 0.36 \\
 \bottomrule
 \end{tabular}
-\caption{DEC, test quarters 2021 to 2023 (1,080 calls). Models with $\pm$ use 3 seeds. $\Rtick$ is the share of prediction variance explained by the ticker.}
+\caption{DEC, test quarters 2021 to 2023 (1,080 calls). Models with $\pm$ use 3 seeds. $\Rtick$ is the share of prediction variance explained by the ticker. It is high for every M1 model by construction, because the company mean is added back.}
 \label{tab:main}
 \end{table}
 
 \textbf{Reproduction.} STPEV matches the published numbers in every quarter, and Random(Ticker) is within 0.002 of the published average. Our OpenAI MLP (0.280) matches the result files that Yu et al.\ released (0.278) but not the value in their paper (0.263).
 
-\textbf{Only TF-IDF beats the company mean.} In Table~\ref{tab:main}, one random vector per company has a lower MSE than every neural model that reads text. TF-IDF is the only model with a positive $\Roos$. Its gain over STPEV is small but stable: resampling companies gives a 95\% interval of 0.002 to 0.017 in MSE. Its $\rhow$ is only 0.022 and the ticker explains 78\% of its predictions. This suggests that it estimates the level of each company better, not that it reads the call, but we have not isolated the cause. STRUX shows the same order (Table~\ref{tab:strux}). \todo{Songhan}{rerun TF-IDF on the residual target and with company names masked, or drop this sentence. This is the direct test of the explanation.}
+\textbf{Only TF-IDF beats the company mean.} In Table~\ref{tab:main}, one random vector per company has a lower MSE than every neural text model trained on the raw target. TF-IDF is the only model with a positive $\Roos$. Its gain over STPEV is small but stable: resampling companies gives a 95\% interval of 0.002 to 0.017 in MSE. Its $\rhow$ is only 0.022 and the ticker explains 78\% of its predictions. Two follow-ups test where the gain comes from. Trained on the residual target, TF-IDF falls back to STPEV (0.252), so with its full vocabulary it finds nothing beyond the company mean. Keeping only terms used by at least 60 of the 90 companies, which drops most names and products, weakens the raw model (0.249 against 0.243) and slightly helps the residual one (0.250). A better company mean is not the whole story either: STPEV shrunk toward the global mean, with the weight chosen on validation, stays at 0.253. Much of the gain thus seems tied to the company, but we have not found its exact source. STRUX shows the same order of models (Table~\ref{tab:strux}).
 
 \begin{table}[t]
 \centering
@@ -83,9 +85,9 @@ G & $z_t-z'$, random other firm & $-0.015$ & $-0.144$ \\
 
 \textbf{Fine-tuning helps, and leans on identity.} End-to-end training lowers the MSE of our model from 0.293 to 0.279 (95\% interval of the gain over companies: 0.006 to 0.025) and wins in 7 of 12 quarters. It still trails STPEV, which it beats in 3 of 12 quarters, and its gap to Random(Ticker) is within sampling error (0.000 to 0.023). Its $\Rtick$ rises from 0.38 to 0.53 while $\rhow$ stays near zero (0.004). Standard training on full transcripts therefore moves toward the identity shortcut and not away from it.
 
-\textbf{M1 (H1).} On frozen embeddings no input beats STPEV (Table~\ref{tab:m2}). \todo{Shawn}{end-to-end M1, seeds 2021 to 2023, is training on the L4. Report MSE, $\Roos$, $\rhow$ and $\Rtick$, and say whether H1 holds. Note that STPEV is added back, so $\Rtick$ of the final prediction is high by construction; also report $\Rtick$ of the predicted residual.}
+\textbf{M1 (H1).} The residual target helps both versions of our model. The frozen model improves from 0.293 to 0.254 and the end-to-end model from 0.279 to 0.256, close to STPEV (0.252) but not below it. No input to ridge on frozen embeddings beats STPEV either (Table~\ref{tab:m2}). H1 is not supported. Fine-tuning also loses its advantage: once the company mean is given, the end-to-end model is no better than the frozen one, and in 5 of its first 24 quarterly models early stopping kept the weights from before any fine-tuning. \todo{Shawn}{update with seed 2023 and the standard deviation; add $\Rtick$ of the predicted residual alone, since the final prediction contains STPEV.}
 
-\textbf{M2 (H3).} The difference D is the worst input, and the concatenation C beats both subtractions. F is the only input whose $\rhow$ is not clearly negative. On frozen embeddings we find no support for H3.
+\textbf{M2 (H3).} In our model the difference loses to the concatenation on MSE (0.260 against 0.254) and on $\rhow$ ($-0.124$ against $-0.075$), and the concatenation is no better than a single call. Ridge on OpenAI embeddings agrees: the difference D is the worst input in Table~\ref{tab:m2}. H3 is not supported. Both tests keep the encoder frozen; an end-to-end version would take about 32 hours per seed and was not run.
 
 \begin{table}[t]
 \centering

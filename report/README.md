@@ -3,7 +3,7 @@
 Draft of the COMS 4705 final report, on the branch `final-report`. Everyone (and
 everyone's agent) works on this branch. Built from the official template.
 
-**Deadline:** 17 December according to our proposal. Confirm the date and time on Gradescope/Ed.
+**Deadline:** 17 December, 23:59 according to Shawn. Confirm on Gradescope/Ed.
 
 ## Rules from the template
 
@@ -33,21 +33,20 @@ Owners follow the split in the proposal. Change them if that is wrong.
 
 | Owner | Item | File |
 |:--|:--|:--|
-| Shawn | End-to-end M1, 3 seeds: numbers and whether H1 holds | `05_results` |
-| Shawn | M2 in our model, or keep the ridge version as final | `03_approach` |
+| Shawn | End-to-end M1: add seed 2023 (seeds 2021 and 2022 are in) and R2 of the predicted residual | `05_results` |
 | Shawn | Frozen model on STRUX, or drop the row | `05_results` |
 | Shawn | Architecture diagram (optional) | `03_approach` |
 | Tianzhi | M3 results over lambda: probes, residual MSE, ticker R2, whether H2 holds | `05_results` |
-| Tianzhi | Frozen + M1 row, and the standard model on the final probe split | `05_results` |
+| Tianzhi | Standard model on the final probe split | `05_results` |
 | Tianzhi | M3 training details | `03_approach`, `04_experiments` |
 | Tianzhi | Error analysis: sector, example calls, the 2022 quarters | `06_analysis` |
-| Songhan | TF-IDF on the residual target and with names masked | `05_results` |
 | Songhan | Abstract, introduction, final pass on length and wording | `00`, `01` |
 | All | Conclusion, own line in team contributions | `07`, `08` |
 
 Promised in the milestone but not in the draft yet. Do them or say in one line why not:
 probe control task and MDL, unseen-company split, Diebold-Mariano tests (the draft has
-intervals from resampling companies instead), name masking.
+intervals from resampling companies instead). Name masking: the TF-IDF run with a shared
+vocabulary is a partial answer.
 
 ## Correction to the milestone
 
@@ -60,6 +59,8 @@ frozen model. The final number, with 3 seeds each, is **7 of 12**. The MSE value
 | Numbers | Source |
 |:--|:--|
 | Table 1, Figure 1, intervals, quarter counts | `report/numbers/make_numbers.py` |
+| End-to-end M1, frozen M1 and M2 (Table 1), TF-IDF follow-up | `docs/results_m1_m2_tfidf.md` (PR #8) |
+| Shrunk STPEV with the weight chosen on validation | `report/numbers/stpev_shrink_val.py` |
 | Table 2 (STRUX) | `scripts/run_baselines.py --corpus strux` |
 | Table 3 (M1 and M2, ridge) | `scripts/analysis/m2.py openai` |
 | Table 4 (erasure) | `scripts/analysis/erasure.py`, PR #5 |
