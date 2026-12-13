@@ -23,6 +23,14 @@ scored like every other model. STPEV here is the ticker mean over the split's
 history (train + val), the same number baselines/historical.py predicts for
 the test quarter and the same residual scripts/analysis/m2.py uses. Results
 go to their own model name, so the two targets never mix.
+
+pair="diff" is M2 and pair="concat" is its control M2c (models/pair.py). The
+head reads the call vector of the current call and of the previous call of the
+same ticker, both from the same encoder. Both need the residual target. Calls
+with no previous call are dropped from train and val. By default the previous
+call is encoded without gradient, so the encoder and the document transformer
+learn only through the current call; prev_grad=True backpropagates through
+both calls at about twice the cost.
 """
 from __future__ import annotations
 
@@ -38,10 +46,11 @@ from torch import nn
 from ..data import LABELS, Corpus, load_text
 from ..paths import PROCESSED, REPO, RESULTS
 from . import chunks as chunk_cache
-from . import hier
+from . import hier, pair as pairs
 
 NAME = "hier_e2e_deberta"
 NAMES = {"raw": NAME, "residual": NAME + "_m1"}
+PAIRS = {"none": "", "diff": "_m2", "concat": "_m2c"}
 EPOCHS, ACCUM, CKPT_EVERY = 3, 4, 100
 LR_ENCODER, LR_TOP, WEIGHT_DECAY, WARMUP = 1e-5, 1e-4, 0.01, 0.1
 MAX_TRAIN_CHUNKS = 40
@@ -74,7 +83,16 @@ def _amp(device) -> contextlib.AbstractContextManager:
     return contextlib.nullcontext()
 
 
-def _new_model(top: hier.HierModel, pad_id: int, device) -> "E2E":
+def model_name(target: str = "raw", pair: str = "none") -> str:
+    """hier_e2e_deberta, ..._m1, ..._m2 (residual + diff), ..._m2c (residual + concat)."""
+    if pair == "none":
+        return NAMES[target]
+    if target != "residual":
+        raise ValueError("pair variants are defined on the residual target only")
+    return NAME + PAIRS[pair]
+
+
+def _new_model(top: nn.Module, pad_id: int, device) -> "E2E":
     model = E2E(_load_encoder(), top, pad_id).to(device)
     if torch.device(device).type == "cuda":
         # recompute encoder activations in backward: full backprop through up to
@@ -84,9 +102,15 @@ def _new_model(top: hier.HierModel, pad_id: int, device) -> "E2E":
 
 
 class E2E(nn.Module):
-    def __init__(self, encoder: nn.Module, top: hier.HierModel, pad_id: int):
+    """top is a hier.HierModel (one call) or a pairs.PairModel (two calls)."""
+
+    def __init__(self, encoder: nn.Module, top: nn.Module, pad_id: int):
         super().__init__()
         self.encoder, self.top, self.pad_id = encoder, top, pad_id
+
+    @property
+    def body(self) -> hier.HierModel:
+        return self.top.body if isinstance(self.top, pairs.PairModel) else self.top
 
     def chunk_vectors(self, chunks: list[list[int]], batch: int | None = None) -> torch.Tensor:
         device = next(self.parameters()).device
@@ -104,18 +128,39 @@ class E2E(nn.Module):
             out.append((h * m).sum(1) / m.sum(1))
         return torch.cat(out)
 
-    def forward(self, chunks: list[list[int]], vectors: bool = False, batch: int | None = None) -> torch.Tensor:
+    def call_vector(self, chunks: list[list[int]], batch: int | None = None) -> torch.Tensor:
         v = self.chunk_vectors(chunks, batch).unsqueeze(0)
         pad = torch.zeros(1, v.shape[1], dtype=torch.bool, device=v.device)
-        return self.top.call_vector(v, pad)[0] if vectors else self.top(v, pad)[0]
+        return self.body.call_vector(v, pad)[0]
+
+    def forward(self, chunks: list[list[int]], vectors: bool = False, batch: int | None = None,
+                prev: list[list[int]] | None = None, prev_grad: bool = False) -> torch.Tensor:
+        """prev: chunks of the previous call, required when top is a PairModel."""
+        z = self.call_vector(chunks, batch)
+        if vectors:
+            return z
+        if not isinstance(self.top, pairs.PairModel):
+            return self.top.head(self.top.drop(z))
+        if prev_grad:
+            zp = self.call_vector(prev, batch)
+        else:   # no gradient through the previous call. Only the encoder runs under no_grad:
+            # the MPS attention kernel used without autograd has no dropout
+            with torch.no_grad():
+                v = self.chunk_vectors(prev, 32).unsqueeze(0)
+            pad = torch.zeros(1, v.shape[1], dtype=torch.bool, device=v.device)
+            zp = self.body.call_vector(v, pad)[0].detach()
+        return self.top.combine(z, zp)
 
 
 @torch.no_grad()
-def predict(model: E2E, toks, idx, vectors: bool = False) -> torch.Tensor:
+def predict(model: E2E, toks, idx, vectors: bool = False, prev: np.ndarray | None = None) -> torch.Tensor:
+    """prev: previous-call row of every call, required when the top is a PairModel."""
     model.eval()
     device = next(model.parameters()).device
+    paired = isinstance(model.top, pairs.PairModel) and not vectors
     with _amp(device):
-        return torch.stack([model(toks[i], vectors=vectors, batch=32).float() for i in idx])
+        return torch.stack([model(toks[i], vectors=vectors, batch=32,
+                                  prev=toks[int(prev[i])] if paired else None).float() for i in idx])
 
 
 def stpev_base(corpus: Corpus, test: str) -> np.ndarray:
@@ -128,26 +173,33 @@ def stpev_base(corpus: Corpus, test: str) -> np.ndarray:
     return np.where(np.isnan(own), hist[LABELS].mean().to_numpy(dtype=float), own)
 
 
-def _quarter_dir(corpus: Corpus, seed: int, target: str = "raw") -> Path:
-    return RESULTS / "preds_partial" / corpus.name / NAMES[target] / f"seed{seed}"
+def _quarter_dir(corpus: Corpus, seed: int, target: str = "raw", pair: str = "none") -> Path:
+    return RESULTS / "preds_partial" / corpus.name / model_name(target, pair) / f"seed{seed}"
 
 
-def finished(corpus: Corpus, seed: int, target: str = "raw") -> list[str]:
-    return sorted(p.stem for p in _quarter_dir(corpus, seed, target).glob("*.parquet"))
+def finished(corpus: Corpus, seed: int, target: str = "raw", pair: str = "none") -> list[str]:
+    return sorted(p.stem for p in _quarter_dir(corpus, seed, target, pair).glob("*.parquet"))
 
 
 def run_quarter(corpus: Corpus, toks, frozen, test: str, seed: int, device, log=print,
-                max_train: int | None = None, max_eval: int | None = None, target: str = "raw") -> None:
+                max_train: int | None = None, max_eval: int | None = None, target: str = "raw",
+                pair: str = "none", prev_grad: bool = False) -> None:
     """max_train / max_eval shrink the quarter for smoke tests only."""
     from transformers import AutoTokenizer
 
-    out_dir = _quarter_dir(corpus, seed, target)
+    name = model_name(target, pair)
+    paired = pair != "none"
+    out_dir = _quarter_dir(corpus, seed, target, pair)
     out_dir.mkdir(parents=True, exist_ok=True)
-    ckpt_dir = REPO / "checkpoints" / corpus.name / NAMES[target] / f"seed{seed}" / test
+    ckpt_dir = REPO / "checkpoints" / corpus.name / name / f"seed{seed}" / test
     ckpt_dir.mkdir(parents=True, exist_ok=True)
     last, best_file, init_file = ckpt_dir / "last.pt", ckpt_dir / "best.pt", ckpt_dir / "init.pt"
 
     tr, va, te = corpus.masks(test)
+    prev = pairs.previous_call(corpus.frame) if paired else None
+    if paired:   # a ticker's first call has nothing to pair with
+        assert (prev[te] >= 0).all(), f"{test}: a test call has no previous call"
+        tr, va = tr & (prev >= 0), va & (prev >= 0)
     tr_idx, va_idx, te_idx = (np.flatnonzero(m) for m in (tr, va, te))
     if max_train:
         tr_idx = tr_idx[:max_train]
@@ -164,9 +216,13 @@ def run_quarter(corpus: Corpus, toks, frozen, test: str, seed: int, device, log=
         trm, vam = torch.zeros(len(y), dtype=torch.bool, device=device), torch.zeros(len(y), dtype=torch.bool, device=device)
         trm[torch.as_tensor(tr_idx, device=device)] = True
         vam[torch.as_tensor(va_idx, device=device)] = True
-        top0, mu, sd = hier.fit(x, pad, y, trm, vam, seed)
-        z = (y - mu) / sd
-        val0 = hier._predict(top0, x, pad, torch.as_tensor(va_idx, device=device), loss_target=z)
+        if paired:
+            top0, mu, sd, _, val0 = pairs.fit(x, pad, y, torch.as_tensor(prev, device=device), trm.nonzero().squeeze(1),
+                                              vam.nonzero().squeeze(1), pair, seed)
+        else:
+            top0, mu, sd = hier.fit(x, pad, y, trm, vam, seed)
+            z = (y - mu) / sd
+            val0 = hier._predict(top0, x, pad, torch.as_tensor(va_idx, device=device), loss_target=z)
         init = {"top": top0.state_dict(), "mu": mu, "sd": sd, "val": val0}
         torch.save(init, init_file)
         del x, pad
@@ -174,7 +230,7 @@ def run_quarter(corpus: Corpus, toks, frozen, test: str, seed: int, device, log=
     z = (y - mu) / sd
 
     tok = AutoTokenizer.from_pretrained(chunk_cache.ENCODER)
-    top = hier.HierModel(frozen[0].shape[1])
+    top = pairs.PairModel(frozen[0].shape[1], pair) if paired else hier.HierModel(frozen[0].shape[1])
     top.load_state_dict(init["top"])
     model = _new_model(top, tok.pad_token_id, device)
     opt = torch.optim.AdamW([{"params": model.encoder.parameters(), "lr": LR_ENCODER},
@@ -189,7 +245,7 @@ def run_quarter(corpus: Corpus, toks, frozen, test: str, seed: int, device, log=
         model.load_state_dict(state["model"]); opt.load_state_dict(state["opt"]); sched.load_state_dict(state["sched"])
         epoch0, pos0, best_val, best_epoch = state["epoch"], state["pos"], state["best_val"], state["best_epoch"]
         log(f"  {test}: resumed at epoch {epoch0 + 1}, call {pos0}/{len(tr_idx)}")
-    log(f"  {test}: target {target}, train {len(tr_idx)} val {len(va_idx)} test {len(te_idx)}, frozen val mse {init['val']:.4f}")
+    log(f"  {test}: {name}, target {target}, train {len(tr_idx)} val {len(va_idx)} test {len(te_idx)}, frozen val mse {init['val']:.4f}")
 
     def save_last(epoch, pos):
         tmp = ckpt_dir / "last.tmp"
@@ -210,11 +266,15 @@ def run_quarter(corpus: Corpus, toks, frozen, test: str, seed: int, device, log=
             if len(c) > MAX_TRAIN_CHUNKS:   # keep order, drop random chunks (deterministic in pos)
                 keep = np.sort(np.random.default_rng([seed, qcode, epoch, pos]).choice(len(c), MAX_TRAIN_CHUNKS, replace=False))
                 c = [c[k] for k in keep]
+            p = toks[int(prev[i])] if paired else None
+            if paired and prev_grad and len(p) > MAX_TRAIN_CHUNKS:
+                keep = np.sort(np.random.default_rng([seed, qcode, epoch, pos, 1]).choice(len(p), MAX_TRAIN_CHUNKS, replace=False))
+                p = [p[k] for k in keep]
             with _amp(device):
-                out = model(c)
+                out = model(c, prev=p, prev_grad=prev_grad)
             loss = nn.functional.mse_loss(out.float(), z[i])
             (loss / ACCUM).backward()
-            running += loss.item(); seen += len(c)
+            running += loss.item(); seen += len(c) + (len(p) if paired else 0)
             if (pos + 1) % ACCUM == 0 or pos + 1 == len(perm):
                 nn.utils.clip_grad_norm_(model.parameters(), 1.0)
                 opt.step(); sched.step(); opt.zero_grad()
@@ -225,7 +285,7 @@ def run_quarter(corpus: Corpus, toks, frozen, test: str, seed: int, device, log=
                     f"{seen / el:.1f} chunks/s, epoch eta {el / done * (len(perm) - pos - 1) / 60:.0f} min")
             if (pos + 1) % CKPT_EVERY == 0 and pos + 1 < len(perm):
                 save_last(epoch, pos + 1)
-        val = nn.functional.mse_loss(predict(model, toks, va_idx), z[torch.as_tensor(va_idx, device=device)]).item()
+        val = nn.functional.mse_loss(predict(model, toks, va_idx, prev=prev), z[torch.as_tensor(va_idx, device=device)]).item()
         log(f"  {test}: epoch {epoch + 1} val mse {val:.4f} (best so far {best_val:.4f} from epoch {best_epoch})")
         if val < best_val:
             best_val, best_epoch = val, epoch + 1
@@ -237,7 +297,7 @@ def run_quarter(corpus: Corpus, toks, frozen, test: str, seed: int, device, log=
     else:   # no epoch beat the frozen model: fall back to pretrained encoder + step-1 top
         top.load_state_dict(init["top"])
         model = _new_model(top, tok.pad_token_id, device)
-    pred = (predict(model, toks, te_idx) * sd + mu).cpu().numpy()
+    pred = (predict(model, toks, te_idx, prev=prev) * sd + mu).cpu().numpy()
     if target == "residual":
         pred = (pred + base[te_idx]).astype(pred.dtype)   # back to log volatility
     vec = predict(model, toks, te_idx, vectors=True).cpu().numpy()
@@ -253,9 +313,9 @@ def run_quarter(corpus: Corpus, toks, frozen, test: str, seed: int, device, log=
         f.unlink(missing_ok=True)
 
 
-def report(corpus: Corpus, seed: int, target: str = "raw") -> pd.DataFrame | None:
+def report(corpus: Corpus, seed: int, target: str = "raw", pair: str = "none") -> pd.DataFrame | None:
     """Every model scored on the quarters this run has finished (mean over seeds)."""
-    files = sorted(_quarter_dir(corpus, seed, target).glob("*.parquet"))
+    files = sorted(_quarter_dir(corpus, seed, target, pair).glob("*.parquet"))
     if not files:
         return None
     ours = pd.concat([pd.read_parquet(f) for f in files], ignore_index=True)
@@ -269,8 +329,9 @@ def report(corpus: Corpus, seed: int, target: str = "raw") -> pd.DataFrame | Non
         by_q = se.groupby(p["test"]).mean()
         return by_q.mean().mean(), len(p)
 
-    rows = [{"model": f"{NAMES[target]} (1 seed)", "mse": score(ours)[0], "n": len(ours)}]
-    for d in sorted((RESULTS / "preds" / corpus.name).iterdir()):
+    rows = [{"model": f"{model_name(target, pair)} (1 seed)", "mse": score(ours)[0], "n": len(ours)}]
+    base_dir = RESULTS / "preds" / corpus.name
+    for d in sorted(base_dir.iterdir()) if base_dir.exists() else []:
         s = [score(pd.read_parquet(f)) for f in sorted(d.glob("seed*.parquet"))]
         if s:
             rows.append({"model": d.name, "mse": float(np.mean([a for a, _ in s])), "n": s[0][1]})
