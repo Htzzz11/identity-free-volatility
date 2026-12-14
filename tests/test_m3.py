@@ -148,3 +148,38 @@ def test_ticker_share_extremes():
     noise = f[["call_id"]].assign(test="x", **{c: np.random.default_rng(1).normal(size=len(f)) for c in LABELS})
     assert identity.ticker_share(corpus, lookup) == pytest.approx(1.0)
     assert identity.ticker_share(corpus, noise) < 0.2
+
+
+def test_residual_ticker_share_matches_calls_and_quarters():
+    corpus, _ = _toy(n_tick=2, per=2)
+    base = corpus.frame[["call_id"]].assign(test="q", **{c: [0., 0., 10., 10.] for c in LABELS})
+    preds = base.copy()
+    preds[LABELS] = base[LABELS].to_numpy() + np.array([1, -1, 1, -1])[:, None]
+    # A second quarter must not affect the reported metric.
+    preds = pd.concat([preds, base.assign(test="other")], ignore_index=True)
+    assert identity.residual_ticker_share(corpus, preds, base.iloc[::-1], ["q"]) == pytest.approx(0)
+    with pytest.raises(KeyError):
+        identity.residual_ticker_share(corpus, preds, base)
+    with pytest.raises(ValueError, match="Duplicate"):
+        identity.residual_ticker_share(corpus, preds, pd.concat([base, base]), ["q"])
+
+
+def test_m3_paired_bootstrap_resamples_tickers():
+    from scripts.analysis.m3_diagnostics import bootstrap
+    errors = pd.DataFrame({"M1": [0, 10, 1, 5], "STPEV": [1, 11, 2, 6], "m3": [3, 9, 1, 11]})
+    tickers = pd.Series(["B", "B", "A", "A"])
+    result = bootstrap(errors, tickers).set_index("baseline")
+    assert result.loc["M1", ["delta_mse", "lo95", "hi95"]].tolist() == pytest.approx([2, 1, 3])
+    assert result.loc["STPEV", ["delta_mse", "lo95", "hi95"]].tolist() == pytest.approx([1, 0, 2])
+
+
+def test_m3_mse_components_before_seed_and_horizon_average():
+    from scripts.analysis.m3_diagnostics import call_mse, decompose
+    truth = np.ones((4, 2))
+    offsets = np.array([[2, -2], [2, -2], [1, 1], [-1, -1]])
+    preds = np.stack([truth + offsets, truth - offsets])
+    errors = call_mse(preds, truth)
+    assert errors.tolist() == pytest.approx([4, 4, 1, 1])
+    parts = decompose(preds, truth, np.array(["a", "a", "b", "b"]))
+    assert parts["mean_sq"].tolist() == pytest.approx([4, 0])
+    assert parts["variance"].tolist() == pytest.approx([0, 1])

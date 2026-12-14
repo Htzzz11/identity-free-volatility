@@ -80,3 +80,15 @@ def ticker_share(corpus: Corpus, preds: pd.DataFrame, tests: list[str] | None = 
     p = preds if tests is None else preds[preds["test"].isin(tests)]
     tick = corpus.frame.set_index("call_id").loc[p["call_id"], "ticker"].to_numpy()
     return float(np.mean([between_share(p[[c]].to_numpy(), tick) for c in LABELS]))
+
+
+def residual_ticker_share(corpus: Corpus, preds: pd.DataFrame, stpev: pd.DataFrame,
+                          tests: list[str] | None = None) -> float:
+    """Ticker share of the learned correction after subtracting each call's STPEV."""
+    keys = ["call_id", "test"]
+    p = preds if tests is None else preds[preds["test"].isin(tests)]
+    p = p.set_index(keys)[LABELS]
+    ref = stpev.set_index(keys)[LABELS]
+    if not p.index.is_unique or not ref.index.is_unique:
+        raise ValueError("Duplicate call_id/test pairs in predictions or STPEV")
+    return ticker_share(corpus, (p - ref.loc[p.index]).reset_index())

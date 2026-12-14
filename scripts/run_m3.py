@@ -25,6 +25,7 @@ Modes (both by default):
             results/vectors/<corpus>/identity_split/<name>/, probe results to
             results/m3/<corpus>/identity/<name>/.
 Finished (name, seed, mode) results are skipped unless --overwrite.
+For paired DEC bootstrap intervals run: uv run python scripts/analysis/m3_diagnostics.py
 """
 from __future__ import annotations
 
@@ -37,6 +38,7 @@ import pandas as pd
 import torch
 
 from identity_free_volatility import data, evaluate, identity
+from identity_free_volatility.baselines import historical
 from identity_free_volatility.baselines.mlp import pick_device
 from identity_free_volatility.models import chunks as chunk_cache
 from identity_free_volatility.models import hier
@@ -116,6 +118,7 @@ def report(corpus) -> None:
         print("nothing to report yet")
         return
     summary = evaluate.summarize(corpus, years).set_index("model")
+    ref = historical.stpev(corpus)
     rows = []
     for name in names:
         target, adv_loss, lam = parse_name(name)
@@ -124,8 +127,11 @@ def report(corpus) -> None:
             s = summary.loc[name]
             row.update(seeds=int(s["seeds"]), mse=s["mse"], mse_std=s["mse_std"], r2_oos=s["r2_oos"],
                        rho_within=s["rho_within"])
-            row["ticker_share"] = np.mean([identity.ticker_share(corpus, pd.read_parquet(f), tests)
-                                           for f in sorted((preds_root / name).glob("seed*.parquet"))])
+            preds = [pd.read_parquet(f) for f in sorted((preds_root / name).glob("seed*.parquet"))]
+            row["ticker_share"] = np.mean([identity.ticker_share(corpus, p, tests) for p in preds])
+            if target == "residual":
+                row["ticker_share_resid"] = np.mean([
+                    identity.residual_ticker_share(corpus, p, ref, tests) for p in preds])
         roll = [json.loads(f.read_text()) for f in sorted((RESULTS / "m3" / corpus.name / "rolling" / name).glob("seed*.json"))]
         if roll:
             q = pd.DataFrame([r for seed in roll for r in seed])
@@ -139,6 +145,7 @@ def report(corpus) -> None:
             row.update(probe_seeds=len(ident), adv_heldout_acc=d["adv_heldout_acc"], vec_between_share=d["between_share"])
         rows.append(row)
     print(f"\n### {corpus.name}: frozen hierarchical model, test quarters {years[0]}-{years[-1]}\n")
+    print("ticker_share_resid: ticker share of prediction minus STPEV, averaged over horizons and seeds.")
     print("mse/r2_oos/rho_within/ticker_share: rolling quarters. val_mse_z: mean val MSE on the z-scored")
     print("training target (compare within one target only). probe_*: top-1 of fresh probes on the identity")
     print("split, chance 1/#tickers. adv_*: the model's own adversary.\n")
