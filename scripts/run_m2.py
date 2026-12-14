@@ -19,34 +19,22 @@ A finished (variant, seed) is skipped on rerun.
 from __future__ import annotations
 
 import argparse
-import copy
 import time
 
 import numpy as np
 import pandas as pd
 import torch
-from torch import nn
 
 from identity_free_volatility import data, evaluate
 from identity_free_volatility.baselines import historical
 from identity_free_volatility.baselines.mlp import pick_device
 from identity_free_volatility.data import LABELS
-from identity_free_volatility.models import chunks, hier
+from identity_free_volatility.models import chunks, hier, pair
 from identity_free_volatility.paths import RESULTS
 
 YEARS = (2021, 2022, 2023)
-VARIANTS = ("single", "diff", "concat")
+VARIANTS = pair.VARIANTS
 OUT = RESULTS / "analysis" / "m2_frozen"
-
-
-def previous_call(frame: pd.DataFrame) -> np.ndarray:
-    """Row index of the previous call of the same ticker, -1 for a first call."""
-    prev = np.full(len(frame), -1)
-    order = frame.reset_index(drop=True).sort_values(["ticker", "date"])
-    for _, g in order.groupby("ticker", sort=False):
-        idx = g.index.to_numpy()
-        prev[idx[1:]] = idx[:-1]
-    return prev
 
 
 def stpev_base(corpus, test: str) -> np.ndarray:
@@ -54,57 +42,6 @@ def stpev_base(corpus, test: str) -> np.ndarray:
     hist = corpus.frame[tr | va]
     own = hist.groupby("ticker")[LABELS].mean().reindex(corpus.frame["ticker"]).to_numpy(dtype=float)
     return np.where(np.isnan(own), hist[LABELS].mean().to_numpy(dtype=float), own)
-
-
-class PairModel(nn.Module):
-    def __init__(self, dim_in: int, variant: str):
-        super().__init__()
-        self.variant = variant
-        self.body = hier.HierModel(dim_in)
-        d = self.body.head.in_features
-        self.head = nn.Linear(2 * d if variant == "concat" else d, len(LABELS))
-
-    def forward(self, x, pad, cur, prev):
-        z = self.body.call_vector(x[cur], pad[cur])
-        if self.variant != "single":
-            zp = self.body.call_vector(x[prev], pad[prev])
-            z = z - zp if self.variant == "diff" else torch.cat([z, zp], dim=1)
-        return self.head(self.body.drop(z))
-
-
-def predict(model, x, pad, idx, prev, batch=64):
-    model.eval()
-    with torch.no_grad():
-        return torch.cat([model(x, pad, idx[i:i + batch], prev[idx[i:i + batch]])
-                          for i in range(0, len(idx), batch)])
-
-
-def fit(x, pad, resid, prev, tr_idx, va_idx, variant, seed, *, lr=3e-4, weight_decay=0.01,
-        batch=16, epochs=30, patience=5):
-    torch.manual_seed(seed)
-    mu, sd = resid[tr_idx].mean(0), resid[tr_idx].std(0).clamp_min(1e-6)
-    z = (resid - mu) / sd
-    model = PairModel(x.shape[2], variant).to(x.device)
-    opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=weight_decay)
-    best, best_state, bad, kept = float("inf"), None, 0, 0
-    for epoch in range(1, epochs + 1):
-        model.train()
-        perm = tr_idx[torch.randperm(len(tr_idx), device=tr_idx.device)]
-        for i in range(0, len(perm), batch):
-            idx = perm[i:i + batch]
-            opt.zero_grad()
-            nn.functional.mse_loss(model(x, pad, idx, prev[idx]), z[idx]).backward()
-            nn.utils.clip_grad_norm_(model.parameters(), 1.0)
-            opt.step()
-        val = nn.functional.mse_loss(predict(model, x, pad, va_idx, prev), z[va_idx]).item()
-        if val < best - 1e-4:
-            best, best_state, bad, kept = val, copy.deepcopy(model.state_dict()), 0, epoch
-        else:
-            bad += 1
-            if bad >= patience:
-                break
-    model.load_state_dict(best_state)
-    return model.eval(), mu, sd, kept, best
 
 
 def run(corpus, x, pad, prev, tests, variant, seed, device, log):
@@ -120,8 +57,8 @@ def run(corpus, x, pad, prev, tests, variant, seed, device, log):
         tr_idx = torch.as_tensor(np.flatnonzero(tr & has_prev), device=device)
         va_idx = torch.as_tensor(np.flatnonzero(va & has_prev), device=device)
         te_idx = torch.as_tensor(np.flatnonzero(te), device=device)
-        model, mu, sd, kept, val = fit(x, pad, resid, prev_t, tr_idx, va_idx, variant, seed)
-        pred = (predict(model, x, pad, te_idx, prev_t) * sd + mu).cpu().numpy() + base[te]
+        model, mu, sd, kept, val = pair.fit(x, pad, resid, prev_t, tr_idx, va_idx, variant, seed)
+        pred = (pair.predict(model, x, pad, te_idx, prev_t) * sd + mu).cpu().numpy() + base[te]
         mse = ((pred - y[te]) ** 2).mean(axis=0)
         log(f"  {test} n_train={len(tr_idx)} n_val={len(va_idx)} epoch {kept} val {val:.4f} "
             f"mse={np.round(mse, 3)} mean {mse.mean():.3f}")
@@ -171,7 +108,7 @@ def main() -> None:
     tests = args.only or [t for t in corpus.splits if int(t[:4]) in YEARS]
     device = torch.device(args.device) if args.device else pick_device()
     x, pad = (t.to(device) for t in hier.pad_chunks(chunks.load_chunks(corpus)))
-    prev = previous_call(corpus.frame)
+    prev = pair.previous_call(corpus.frame)
     print(f"dec: {len(prev)} calls, {(prev < 0).sum()} without a previous call, "
           f"{len(tests)} test quarters, device {device}", flush=True)
     log = lambda s: print(s, flush=True)
