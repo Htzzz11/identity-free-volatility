@@ -26,7 +26,7 @@ Haiku summary + MLP & 0.287$\pm$.002 & 0.573 & 0.261 & 0.178 & 0.136 & $-0.138$ 
 \multicolumn{9}{@{}l}{\emph{Our hierarchical model}} \\
 Frozen encoder & 0.293$\pm$.007 & 0.569 & 0.264 & 0.191 & 0.149 & $-0.161$ & $-0.026$ & 0.38 \\
 End to end & 0.279$\pm$.002 & 0.554 & 0.253 & 0.172 & 0.136 & $-0.104$ & 0.004 & 0.53 \\
-End to end + M1 \textcolor{red}{(2 of 3 seeds)} & 0.256 & 0.539 & 0.230 & 0.151 & 0.106 & $-0.016$ & $-0.105$ & 0.92 \\
+End to end + M1 & 0.255$\pm$.002 & 0.538 & 0.230 & 0.148 & 0.105 & $-0.012$ & $-0.117$ & 0.93 \\
 Frozen + M1 & 0.254$\pm$.002 & 0.540 & 0.225 & 0.145 & 0.104 & $-0.005$ & $-0.097$ & 0.95 \\
 Frozen + M1 + M2, difference & 0.260$\pm$.002 & 0.551 & 0.229 & 0.147 & 0.114 & $-0.031$ & $-0.124$ & 0.91 \\
 Frozen + M1, concatenation & 0.254$\pm$.004 & 0.542 & 0.227 & 0.142 & 0.108 & $-0.008$ & $-0.075$ & 0.93 \\
@@ -58,10 +58,10 @@ STPEV & 0.283 & 0 \\
 Random(All) + MLP & 0.438$\pm$.003 & $-0.545$ \\
 Random(Ticker) + MLP & 0.296$\pm$.003 & $-0.043$ \\
 TF-IDF + ridge & \textbf{0.276} & $\mathbf{0.027}$ \\
-Our model & \tbd & \tbd \\
+Our model, frozen & 0.325$\pm$.003 & $-0.146$ \\
 \bottomrule
 \end{tabular}
-\caption{STRUX, 2021 to 2024 (2,463 calls from companies with at least 20 calls). \todo{Shawn}{run the frozen model on STRUX, or drop the last row.}}
+\caption{STRUX, 2021 to 2024 (2,463 calls from companies with at least 20 calls).}
 \label{tab:strux}
 \end{minipage}\hfill
 \begin{minipage}[t]{0.55\textwidth}
@@ -85,9 +85,9 @@ G & $z_t-z'$, random other firm & $-0.015$ & $-0.144$ \\
 
 \textbf{Fine-tuning helps, and leans on identity.} End-to-end training lowers the MSE of our model from 0.293 to 0.279 (95\% interval of the gain over companies: 0.006 to 0.025) and wins in 7 of 12 quarters. It still trails STPEV, which it beats in 3 of 12 quarters, and its gap to Random(Ticker) is within sampling error (0.000 to 0.023). Its $\Rtick$ rises from 0.38 to 0.53 while $\rhow$ stays near zero (0.004). Standard training on full transcripts therefore moves toward the identity shortcut and not away from it.
 
-\textbf{M1 (H1).} The residual target helps both versions of our model. The frozen model improves from 0.293 to 0.254 and the end-to-end model from 0.279 to 0.256, close to STPEV (0.252) but not below it. No input to ridge on frozen embeddings beats STPEV either (Table~\ref{tab:m2}). H1 is not supported. Fine-tuning also loses its advantage: once the company mean is given, the end-to-end model is no better than the frozen one, and in 5 of its first 24 quarterly models early stopping kept the weights from before any fine-tuning. \todo{Shawn}{update with seed 2023 and the standard deviation; add $\Rtick$ of the predicted residual alone, since the final prediction contains STPEV.}
+\textbf{M1 (H1).} The residual target helps both versions of our model. The frozen model improves from 0.293 to 0.254 and the end-to-end model from 0.279 to 0.255. The end-to-end gain holds in 10 of 12 quarters (95\% interval over companies: 0.011 to 0.036). Both models come close to STPEV (0.252) but neither beats it. The end-to-end model is behind STPEV in each of its three seeds and in 7 of 12 quarters, and the interval of the gap is 0.000 to 0.006. No input to ridge on frozen embeddings beats STPEV either (Table~\ref{tab:m2}). H1 is not supported. Fine-tuning also loses its advantage: once the company mean is given, the end-to-end model is no better than the frozen one, and in 6 of its 36 quarterly models early stopping kept the weights from before any fine-tuning. The final prediction contains STPEV, so we also look at the predicted residual alone. The ticker explains 0.11 of its variance in the frozen model and 0.21 end to end, against 0.11 for the true residual. The residual target therefore removes most of the company-level variance from what the model has to learn, and $\rhow$ is still negative for every M1 model.
 
-\textbf{M2 (H3).} In our model the difference loses to the concatenation on MSE (0.260 against 0.254) and on $\rhow$ ($-0.124$ against $-0.075$), and the concatenation is no better than a single call. Ridge on OpenAI embeddings agrees: the difference D is the worst input in Table~\ref{tab:m2}. H3 is not supported. Both tests keep the encoder frozen; an end-to-end version would take about 32 hours per seed and was not run.
+\textbf{M2 (H3).} In our model the difference loses to the concatenation on MSE (0.260 against 0.254) and on $\rhow$ ($-0.124$ against $-0.075$), and the concatenation is no better than a single call. Ridge on OpenAI embeddings agrees: the difference D is the worst input in Table~\ref{tab:m2}. H3 is not supported. Both tests keep the encoder frozen. \todo{Shawn}{end-to-end M2 and its control: 3 seeds on four test quarters (2021Q3, 2022Q2, 2023Q1, 2023Q4), running until 15 December. Report both, with M1 on the same four quarters.}
 
 \begin{table}[t]
 \centering

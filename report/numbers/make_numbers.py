@@ -37,7 +37,10 @@ tests = [t for t in corpus.splits if 2021 <= int(t[:4]) <= 2023]
 def load(kind: str, folder: str) -> list[pd.DataFrame]:
     root = RESULTS / kind / "dec" / folder
     if kind == "preds":
-        out = [pd.read_parquet(f) for f in sorted(root.glob("seed*.parquet"))]
+        files = sorted(root.glob("seed*.parquet"))
+        if not files and folder == "hier_frozen_deberta_m1":   # written by scripts/run_m2.py
+            files = sorted((RESULTS / "analysis" / "m2_frozen").glob("single_seed*.parquet"))
+        out = [pd.read_parquet(f) for f in files]
     else:
         out = [pd.concat([pd.read_parquet(f) for f in sorted(d.glob("*.parquet"))])
                for d in sorted(root.glob("seed*")) if any(d.glob("*.parquet"))]
@@ -81,3 +84,18 @@ for a, b in PAIRS:
         d = (by_t[a] - by_t[b]).to_numpy()
         lo, hi = np.percentile(d[draws].mean(1), [2.5, 97.5])
         print(f"{a} - {b}: {d.mean():+.4f} [{lo:+.4f}, {hi:+.4f}], wins {(by_q[a] < by_q[b]).sum()} of {len(by_q)} quarters")
+
+# M1 predictions contain STPEV, so their ticker share is high by construction.
+# Share of the predicted residual alone, next to the same share of the true residual.
+r = ref.set_index("call_id")
+r = r[r["test"].isin(tests)]
+true_res = truth.loc[r.index, LABELS] - r[LABELS]
+print(f"true residual: ticker share {np.mean([share(true_res[c], truth.loc[r.index, 'ticker']) for c in LABELS]):.4f}")
+for name in ("e2e_m1", "hier_frozen_deberta_m1"):
+    out = []
+    for p in load(*MODELS[name]):
+        p = p.set_index("call_id")
+        res = p[LABELS] - r.loc[p.index, LABELS]
+        out.append(np.mean([share(res[c], truth.loc[p.index, "ticker"]) for c in LABELS]))
+    if out:
+        print(f"{name}: ticker share of the predicted residual {np.mean(out):.4f}, per seed {np.round(out, 4)}")
