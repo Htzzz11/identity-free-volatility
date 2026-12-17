@@ -26,7 +26,9 @@ everyone's agent) works on this branch. Built from the official template.
    fill a gap with an estimate. Check DEC numbers with `uv run python report/numbers/make_numbers.py --preview`.
    Omit `--preview` to replace the shared CSVs only when all prediction files are available.
 5. Never commit transcript text, or anything under `data/` or `results/`. This repo is public.
-6. Build: `cd report && tectonic main.tex` (or upload the folder to Overleaf). The PDF is not in git.
+6. Build: `cd report && tectonic main.tex` (or upload the folder to Overleaf). `main.pdf` is not in git.
+   The version to submit is `submission/final_report.pdf`; replace it after any edit. The code bundle for
+   Gradescope is `submission/final_code.zip`.
 
 ## Open items
 
