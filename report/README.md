@@ -34,7 +34,6 @@ Owners follow the split in the proposal. Change them if that is wrong.
 
 | Owner | Item | File |
 |:--|:--|:--|
-| Shawn | End-to-end M2 and its control: 3 seeds on 4 test quarters, running until 15 December | `05_results`, `07` |
 | Shawn | Architecture diagram (optional) | `03_approach` |
 | Songhan | Abstract, introduction, final pass on length and wording | `00`, `01` |
 | All | Review conclusion and contributions after end-to-end M2 | `07`, `08` |
@@ -55,6 +54,7 @@ frozen model. The final number, with 3 seeds each, is **7 of 12**. The MSE value
 |:--|:--|
 | Table 1, Figure 1, intervals, quarter counts | `report/numbers/make_numbers.py` |
 | End-to-end M1 and frozen M1 (Table 1), ticker share of the predicted residual | `report/numbers/make_numbers.py` |
+| End-to-end M2 and its control on four test quarters | `report/numbers/make_numbers_m2.py` |
 | Frozen M2 and its control (Table 1), TF-IDF follow-up | `docs/results_m1_m2_tfidf.md` (PR #8) |
 | Table 2, our frozen model on STRUX | `scripts/run_hier.py --corpus strux` |
 | Shrunk STPEV with the weight chosen on validation | `report/numbers/stpev_shrink_val.py` |
