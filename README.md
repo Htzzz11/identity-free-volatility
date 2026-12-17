@@ -17,12 +17,12 @@ that standard training hides.
 - **H1** A model trained on the residual target `v - STPEV_c` beats STPEV.
 - **H2** Domain-adversarial training (ticker as domain) lowers post-hoc ticker
   probe accuracy without raising residual error.
-- **H3** Representations of the change between consecutive calls carry more
-  call-specific signal than single-call representations.
+- **H3** Subtracting consecutive call vectors yields lower forecast MSE than
+  concatenating the same two vectors.
 
 Targets: log volatility over the next 3, 7, 15, 30 trading days.
-Metrics: MSE per horizon (DEC rolling-by-quarter protocol), Spearman on
-residuals, post-hoc ticker probe accuracy. Three seeds per configuration.
+Metrics: MSE per horizon (DEC rolling-by-quarter protocol), within-company
+Spearman correlation and post-hoc ticker probe accuracy. Neural forecasts use three seeds.
 
 ## Setup
 

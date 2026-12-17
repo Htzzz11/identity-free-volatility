@@ -2,7 +2,7 @@
 
 Ridge on standardized features predicting v - STPEV (alpha on val), DEC rolling splits,
 test quarters 2021-2023. Inputs: A z_t, B z_{t-1}, C [z_t; z_{t-1}], D z_t - z_{t-1},
-F z_t - mean of earlier z, G z_t - z of a random other ticker.
+F z_t - mean of earlier z, G z_t - z of a random earlier call from another ticker.
 Usage: python scripts/analysis/m2.py [openai|summary] [repo_root]
 """
 import sys, numpy as np, pandas as pd, warnings
@@ -27,8 +27,14 @@ for t, g in d.loc[order].groupby('ticker', sort=False):
         prev[idx[k]] = idx[k-1]; cent[idx[k]] = X[idx[:k]].mean(0)
 rng = np.random.default_rng(0)
 tick = d['ticker'].to_numpy()
-other = np.array([rng.choice(np.flatnonzero((tick != tick[i]) & (prev >= 0))) if prev[i] >= 0 else -1 for i in range(len(d))])
+# Only the reference embedding is used, so the reference need not have a predecessor.
+dates = d['date'].to_numpy()
 has = prev >= 0
+other = np.full(len(d), -1)
+for i in np.flatnonzero(has):
+    eligible = np.flatnonzero((tick != tick[i]) & (dates < dates[i]))
+    other[i] = rng.choice(eligible)
+assert (dates[other[has]] < dates[has]).all()
 P = np.where(has, prev, 0); O = np.where(has, other, 0)
 feats = {'A: z_t': X, 'B: z_{t-1}': X[P], 'C: [z_t; z_{t-1}]': np.hstack([X, X[P]]),
          'D: z_t - z_{t-1}': X - X[P], 'F: z_t - centroid': np.nan_to_num(X - cent),
