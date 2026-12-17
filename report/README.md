@@ -34,7 +34,6 @@ Owners follow the split in the proposal. Change them if that is wrong.
 
 | Owner | Item | File |
 |:--|:--|:--|
-| Shawn | Architecture diagram (optional) | `03_approach` |
 | Songhan | Abstract, introduction, final pass on length and wording | `00`, `01` |
 | All | Review conclusion and contributions after end-to-end M2 | `07`, `08` |
 

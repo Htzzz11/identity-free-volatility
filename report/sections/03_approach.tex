@@ -2,7 +2,14 @@
 \section{Approach}
 \label{sec:approach}
 
-\textbf{Task.} Given an earnings call transcript for company $c$, we predict its stock's log volatility (the \emph{raw target}) over the next $\tau\in\{3,7,15,30\}$ trading days~\cite{qin2019what}:
+\begin{figure}[t]
+\centering
+\input{figures/architecture}
+\caption{Our hierarchical model (black) and the three interventions (blue). M1 changes the target, M2 the input of the head, and M3 the training signal of the document Transformer.}
+\label{fig:arch}
+\end{figure}
+
+\textbf{Task.} The input is the full text of one earnings call by company $c$, about 12,000 tokens. The output is four numbers: the stock's log volatility (the \emph{raw target}) over the next $\tau\in\{3,7,15,30\}$ trading days~\cite{qin2019what}:
 \begin{equation}
 v_\tau=\log\sqrt{\frac{1}{\tau}\sum_{i=0}^{\tau-1}\left(r_{t+i}-\bar r\right)^2},
 \label{eq:label}
@@ -11,7 +18,7 @@ where $r$ is the simple daily return, $\bar r$ its mean over the window, and $t$
 
 \textbf{Company mean.} For each horizon, STPEV predicts $\bar v_c$, company $c$'s average log volatility over calls before the test quarter~\cite{yu2025same}. At a given horizon, the residual $v-\bar v_c$ measures how far this call's outcome departs from that mean. A market-wide shift can move many firms' residuals together.
 
-\textbf{Hierarchical model.} A call has about 24 chunks of 510 tokens, too long for one encoder pass. Following the design of HTML~\cite{yang2020html}, DeBERTa-v3-base~\cite{he2023debertav3} encodes each chunk and we average its last hidden states. A 2-layer Transformer (4 heads, width 256) with sinusoidal positions reads the chunk vectors, and the mean of its outputs is the call vector $z$. A linear head maps $z$ to the four horizons. We train two versions. In the \emph{frozen} version DeBERTa is fixed. In the \emph{end-to-end} version we start from the frozen solution and update all weights. Apart from the pretrained DeBERTa weights, the code is ours. \todo{Shawn}{optional architecture diagram with the places where M1, M2 and M3 act.}
+\textbf{Hierarchical model.} A call has about 24 chunks of 510 tokens, too long for one encoder pass. Following the design of HTML~\cite{yang2020html}, DeBERTa-v3-base~\cite{he2023debertav3} encodes each chunk and we average its last hidden states. A 2-layer Transformer (4 heads, width 256) with sinusoidal positions reads the chunk vectors, and the mean of its outputs is the call vector $z$. A linear head maps $z$ to the four horizons. We train two versions. In the \emph{frozen} version DeBERTa is fixed. In the \emph{end-to-end} version we start from the frozen solution and update all weights. Apart from the pretrained DeBERTa weights, the code is ours. Figure~\ref{fig:arch} shows where each intervention acts.
 
 \textbf{M1, residual target.} M1 predicts the residual as a correction $\hat y$ to the company mean. Its final forecast is $\hat v=\bar v_c+\hat y$. A positive correction raises the forecast, a negative one lowers it, and zero reproduces STPEV. Forecast error $\hat v-v$ equals the error in predicting the residual, $\hat y-(v-\bar v_c)$.
 

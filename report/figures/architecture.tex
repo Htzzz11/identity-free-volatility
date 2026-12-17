@@ -1,0 +1,22 @@
+% Architecture diagram: where M1, M2 and M3 act. Needs tikz (loaded in main.tex).
+\begin{tikzpicture}[
+  font=\footnotesize, >=stealth, node distance=4mm,
+  box/.style={draw, rounded corners=2pt, align=center, minimum height=8.5mm, inner xsep=3pt},
+  add/.style={box, draw=blue!60!black, fill=blue!6},
+  lab/.style={font=\scriptsize, align=center}]
+\node[align=center] (in) {transcript\\[-1pt]($\approx$24 chunks)};
+\node[box, right=of in] (enc) {DeBERTa-v3\\[-1pt]per chunk};
+\node[box, right=of enc] (doc) {2-layer\\[-1pt]Transformer $f$};
+\node[box, right=of doc] (z) {call\\[-1pt]vector $z_t$};
+\node[box, right=6mm of z] (g) {linear\\[-1pt]head $g$};
+\node[right=of g] (y) {$\hat y$};
+\node[add, right=4mm of y] (m1) {\textbf{M1:} $\hat v=\bar v_c+\hat y$};
+\node[add, anchor=south east] (m2) at ([yshift=5mm]z.north east) {\textbf{M2:} $g$ reads $z_t-z_{t-1}$ (control: $[z_t;z_{t-1}]$)};
+\node[add, anchor=north west] (m3) at ([yshift=-5mm]z.south west) {\textbf{M3:} adversary $h$ predicts ticker $c$};
+\draw[->] (in) -- (enc); \draw[->] (enc) -- (doc); \draw[->] (doc) -- (z);
+\draw[->] (z) -- (g); \draw[->] (g) -- (y); \draw[->] (y) -- (m1);
+\draw[->, blue!60!black] (z.north) -- (z.north |- m2.south); \draw[->, blue!60!black] (m2.east) -| (g.north);
+\draw[->, blue!60!black] (z.south) -- (z.south |- m3.north);
+\draw[->, dashed, blue!60!black] (m3.west) -| (doc.south);
+\node[lab, text=blue!60!black, anchor=east] at ([xshift=-1mm]doc.south |- m3.west) {reversed gradient or confusion};
+\end{tikzpicture}
