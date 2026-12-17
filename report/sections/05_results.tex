@@ -27,27 +27,28 @@ Haiku summary + MLP & 0.287$\pm$.002 & 0.573 & 0.261 & 0.178 & 0.136 & $-0.138$ 
 Frozen encoder & 0.293$\pm$.007 & 0.569 & 0.264 & 0.191 & 0.149 & $-0.161$ & $-0.026$ & 0.38 \\
 End to end & 0.279$\pm$.002 & 0.554 & 0.253 & 0.172 & 0.136 & $-0.104$ & 0.004 & 0.53 \\
 End to end + M1 & 0.255$\pm$.002 & 0.538 & 0.230 & 0.148 & 0.105 & $-0.012$ & $-0.117$ & 0.93 \\
-Frozen + M1 & 0.254$\pm$.002 & 0.540 & 0.225 & 0.145 & 0.104 & $-0.005$ & $-0.097$ & 0.95 \\
+Frozen + M1 (M2 control) & 0.254$\pm$.002 & 0.540 & 0.225 & 0.145 & 0.104 & $-0.005$ & $-0.097$ & 0.95 \\
 Frozen + M1 + M2, difference & 0.260$\pm$.002 & 0.551 & 0.229 & 0.147 & 0.114 & $-0.031$ & $-0.124$ & 0.91 \\
 Frozen + M1, concatenation & 0.254$\pm$.004 & 0.542 & 0.227 & 0.142 & 0.108 & $-0.008$ & $-0.075$ & 0.93 \\
-Frozen + M1 + M3 & \tbd & \tbd & \tbd & \tbd & \tbd & \tbd & \tbd & \tbd \\
+Frozen + M1 (M3 control) & 0.254$\pm$.002 & 0.542 & 0.224 & 0.144 & 0.103 & $-0.005$ & $-0.139$ & 0.95 \\
+Frozen + M1 + M3 ($\lambda{=}0.3$) & 0.251$\pm$.001 & 0.536 & 0.223 & 0.142 & 0.103 & 0.005 & $-0.077$ & 0.93 \\
 \midrule
 True labels & & & & & & & & 0.36 \\
 \bottomrule
 \end{tabular}
-\caption{DEC, test quarters 2021 to 2023 (1,080 calls). Models with $\pm$ use 3 seeds. $\Rtick$ is the share of prediction variance explained by the ticker. It is high for every M1 model by construction, because the company mean is added back.}
+\caption{DEC, test quarters 2021 to 2023 (1,080 calls). Models with $\pm$ use 3 seeds. $\Rtick$ is the share of prediction variance explained by the ticker. M1 adds the company mean back, inflating this share. The M2 control excludes calls without a predecessor. The M3 control uses all calls and a different chunk cache shared with M3. Its residual ticker share averages 0.083 (0.064--0.113 across seeds).}
 \label{tab:main}
 \end{table}
 
 \textbf{Reproduction.} STPEV matches the published numbers in every quarter, and Random(Ticker) is within 0.002 of the published average. Our OpenAI MLP (0.280) matches the result files that Yu et al.\ released (0.278) but not the value in their paper (0.263).
 
-\textbf{Only TF-IDF beats the company mean.} In Table~\ref{tab:main}, one random vector per company has a lower MSE than every neural text model trained on the raw target. TF-IDF is the only model with a positive $\Roos$. Its gain over STPEV is small but stable: resampling companies gives a 95\% interval of 0.002 to 0.017 in MSE. Its $\rhow$ is only 0.022 and the ticker explains 78\% of its predictions. Two follow-ups test where the gain comes from. Trained on the residual target, TF-IDF falls back to STPEV (0.252), so with its full vocabulary it finds nothing beyond the company mean. Keeping only terms used by at least 60 of the 90 companies, which drops most names and products, weakens the raw model (0.249 against 0.243) and slightly helps the residual one (0.250). A better company mean is not the whole story either: STPEV shrunk toward the global mean, with the weight chosen on validation, stays at 0.253. Much of the gain thus seems tied to the company, but we have not found its exact source. STRUX shows the same order of models (Table~\ref{tab:strux}).
+\textbf{TF-IDF gives the clearest improvement over the company mean.} In Table~\ref{tab:main}, one random vector per company has a lower MSE than every neural text model trained on the raw target. TF-IDF has the highest $\Roos$ (0.037). Its gain over STPEV is small but stable: resampling companies gives a 95\% interval of 0.002 to 0.017 in MSE. Its $\rhow$ is only 0.022 and the ticker explains 78\% of its predictions. Two follow-ups test where the gain comes from. Trained on the residual target, TF-IDF falls back to STPEV (0.252), so with its full vocabulary it finds nothing beyond the company mean. Keeping only terms used by at least 60 of the 90 companies, which drops most names and products, weakens the raw model (0.249 against 0.243) and slightly helps the residual one (0.250). A better company mean is not the whole story either: STPEV shrunk toward the global mean, with the weight chosen on validation, stays at 0.253. Much of the gain thus seems tied to the company, but we have not found its exact source. STRUX shows the same order of models (Table~\ref{tab:strux}).
 
 \begin{table}[t]
 \centering
 \footnotesize
-\setlength{\tabcolsep}{3pt}
-\begin{minipage}[t]{0.42\textwidth}
+\setlength{\tabcolsep}{2.5pt}
+\begin{minipage}[t]{0.43\textwidth}
 \centering
 \begin{tabular}[t]{@{}lcc@{}}
 \toprule
@@ -64,7 +65,7 @@ Our model, frozen & 0.325$\pm$.003 & $-0.146$ \\
 \caption{STRUX, 2021 to 2024 (2,463 calls from companies with at least 20 calls).}
 \label{tab:strux}
 \end{minipage}\hfill
-\begin{minipage}[t]{0.55\textwidth}
+\begin{minipage}[t]{0.54\textwidth}
 \centering
 \begin{tabular}[t]{@{}llcc@{}}
 \toprule
@@ -83,11 +84,11 @@ G & $z_t-z'$, random other firm & $-0.015$ & $-0.144$ \\
 \end{minipage}
 \end{table}
 
-\textbf{Fine-tuning helps, and leans on identity.} End-to-end training lowers the MSE of our model from 0.293 to 0.279 (95\% interval of the gain over companies: 0.006 to 0.025) and wins in 7 of 12 quarters. It still trails STPEV, which it beats in 3 of 12 quarters, and its gap to Random(Ticker) is within sampling error (0.000 to 0.023). Its $\Rtick$ rises from 0.38 to 0.53 while $\rhow$ stays near zero (0.004). Standard training on full transcripts therefore moves toward the identity shortcut and not away from it.
+\textbf{Fine-tuning lowers error.} End-to-end training lowers the MSE of our model from 0.293 to 0.279 (95\% interval of the gain over companies: 0.006 to 0.025) and wins in 7 of 12 quarters. It still trails STPEV, which it beats in 3 of 12 quarters, and its gap to Random(Ticker) is within sampling error (0.000 to 0.023). Its $\Rtick$ rises from 0.38 to 0.53 while $\rhow$ stays near zero (0.004). The forecasts cluster more strongly by company, with little change in the ranking of its quarters.
 
-\textbf{M1 (H1).} The residual target helps both versions of our model. The frozen model improves from 0.293 to 0.254 and the end-to-end model from 0.279 to 0.255. The end-to-end gain holds in 10 of 12 quarters (95\% interval over companies: 0.011 to 0.036). Both models come close to STPEV (0.252) but neither beats it. The end-to-end model is behind STPEV in each of its three seeds and in 7 of 12 quarters, and the interval of the gap is 0.000 to 0.006. No input to ridge on frozen embeddings beats STPEV either (Table~\ref{tab:m2}). H1 is not supported. Fine-tuning also loses its advantage: once the company mean is given, the end-to-end model is no better than the frozen one, and in 6 of its 36 quarterly models early stopping kept the weights from before any fine-tuning. The final prediction contains STPEV, so we also look at the predicted residual alone. The ticker explains 0.11 of its variance in the frozen model and 0.21 end to end, against 0.11 for the true residual. The residual target therefore removes most of the company-level variance from what the model has to learn, and $\rhow$ is still negative for every M1 model.
+\textbf{M1 (H1).} The residual target helps both versions of our model. The frozen model improves from 0.293 to 0.254 and the end-to-end model from 0.279 to 0.255. The end-to-end gain holds in 10 of 12 quarters (95\% interval over companies: 0.011 to 0.036). Both models come close to STPEV (0.252) but neither beats it. The end-to-end model is behind STPEV in each of its three seeds and in 7 of 12 quarters, and the interval of the gap is 0.000 to 0.006. No input to ridge on frozen embeddings beats STPEV either (Table~\ref{tab:m2}). H1 is not supported. Fine-tuning also loses its advantage: once the company mean is given, the end-to-end model is no better than the frozen one, and in 6 of its 36 quarterly models early stopping kept the weights from before any fine-tuning. The final prediction contains STPEV, so we also look at the predicted residual alone. The ticker explains 0.11 of its variance in the frozen M2 control and 0.21 end to end, against 0.11 for the true residual. The residual target therefore removes most of the company-level variance from what the model has to learn, and $\rhow$ is still negative for every M1 model.
 
-\textbf{M2 (H3).} In our model the difference loses to the concatenation on MSE (0.260 against 0.254) and on $\rhow$ ($-0.124$ against $-0.075$), and the concatenation is no better than a single call. Ridge on OpenAI embeddings agrees: the difference D is the worst input in Table~\ref{tab:m2}. H3 is not supported. Both tests keep the encoder frozen. \todo{Shawn}{end-to-end M2 and its control: 3 seeds on four test quarters (2021Q3, 2022Q2, 2023Q1, 2023Q4), running until 15 December. Report both, with M1 on the same four quarters.}
+\textbf{M2 (H3).} In our model the difference loses to the concatenation on MSE (0.260 against 0.254) and on $\rhow$ ($-0.124$ against $-0.075$), and the concatenation is no better than a single call. Ridge on OpenAI embeddings agrees: the difference D is the worst input in Table~\ref{tab:m2}. Neither frozen comparison supports H3. \todo{Shawn}{end-to-end M2 and its control: 3 seeds on four test quarters (2021Q3, 2022Q2, 2023Q1, 2023Q4), running until 15 December. Report both, with M1 on the same four quarters.}
 
 \begin{table}[t]
 \centering
@@ -103,14 +104,46 @@ LEACE & 89 & 1.1\% & 13.6\% & 0.311 & 0.08 \\
 INLP, 3 rounds & 267 & 1.6\% & 7.1\% & 0.308 & 0.06 \\
 INLP, 10 rounds & 892 & 1.1\% & 1.3\% & --- & --- \\
 \midrule
-Frozen model, $z$ & & 77.3\% & 83.3\% & & \\
-Frozen + M1 + M3, $z$ & & \tbd & \tbd & & \\
+Frozen model, $z$ & & 80.4\% & 85.7\% & & \\
+Frozen + M1 (M3 control), $z$ & & 87.6\% & 91.0\% & & \\
+Frozen + M1 + M3 ($\lambda{=}0.3$), $z$ & & 73.4\% & 80.9\% & & \\
 \bottomrule
 \end{tabular}
-\caption{Is identity removed? Top: linear erasure on frozen OpenAI embeddings, with ridge for the prediction. Bottom: call vectors of our model. Chance is 1.1\%. INLP with 10 rounds removes more directions than early quarters have calls, so we use it only for the probe. \todo{Tianzhi}{the 77.3\% and 83.3\% come from the older probe split; rerun with the final split so that both rows compare.}}
+\caption{Ticker recovery on DEC (chance 1.1\%). Top rows use OpenAI embeddings and ridge. We omit ridge after ten INLP rounds because 892 directions exceed the rank of early training samples. Bottom rows use learned call vectors.}
 \label{tab:erasure}
 \end{table}
 
-\textbf{Linear erasure hides identity.} Both probes reach 100\% on OpenAI embeddings and at least 99.8\% on embeddings of the Sonnet summaries. After LEACE the linear probe falls to chance, but the MLP still finds the company in 13.6\% of calls (Table~\ref{tab:erasure}). It reaches chance only after INLP removes about 900 of 3,072 directions. Erasure also raises the MSE on the raw target to the level of PEV (0.310): what frozen embeddings add over a global mean comes from the directions that encode the company. On the residual target no eraser reliably beats STPEV.
+\textbf{What survives linear erasure?} After LEACE, the linear probe fell to chance but the MLP still identified the firm in 13.6\% of held-out calls (Table~\ref{tab:erasure}). Ten INLP rounds brought MLP accuracy down to 1.3\%. LEACE raised raw MSE from 0.267 to 0.311, close to the global mean baseline. On residuals, three INLP rounds beat STPEV on OpenAI embeddings (0.2495 vs.\ 0.2524) but fell short on Sonnet summaries (0.2568).
 
-\textbf{M3 (H2).} \todo{Tianzhi}{table or plot over $\lambda$: probe accuracy (linear, MLP, 2-layer MLP), residual MSE, $\Rtick$. State whether H2 holds, and whether the model's own adversary at chance agrees with a fresh probe.}
+\textbf{M3 gives partial support for H2.} Compared with the matched M1 control, all ten settings lowered mean test MSE and the accuracy of all three fresh probes (Table~\ref{tab:m3}). With reversal at $\lambda=3$, the adversary identified the ticker on 1.3\% of held-out calls, near chance. A fresh MLP identified it on 66.0\% of the same calls, down from 91.0\% for M1. Even as identity became harder to recover, corrections clustered more closely by firm at every setting. For example, reversal at $\lambda=0.3$ raised the ticker share from 8.3\% to 20.1\%.
+
+\textbf{Model selection and uncertainty.} Validation favored M1 ($\lambda=0$). The best nonzero setting was reversal at $\lambda=0.3$ (Table~\ref{tab:main}). Selection was retrospective because later validation sets include earlier test calls. MSE fell by 0.00249, but the 95\% interval for M3 minus M1 ($[-0.00503,+0.00001]$) allows a small increase. Reversal at $\lambda=3$ reduced MSE by 0.00269 relative to M1 ($[-0.00505,-0.00044]$). We singled out this result after inspecting ten settings, so it is exploratory. For each of the ten settings, the 95\% interval for the MSE difference from STPEV includes zero.
+
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+ & & \multicolumn{2}{c}{Predicted residual} & \multicolumn{4}{c}{Held-out ticker accuracy (\%)} \\
+\cmidrule(lr){3-4}\cmidrule(l){5-8}
+Loss & $\lambda$ & Test MSE & Ticker share & Adv. & Linear & MLP & MLP-2 \\
+\midrule
+M1 (M3 control) & 0 & 0.2536$\pm$0.0020 & 0.083 & --- & 87.6 & 91.0 & 86.9 \\
+\midrule
+Reversal & 0.03 & 0.2522$\pm$0.0003 & 0.198 & 1.0 & 72.0 & 78.9 & 74.5 \\
+ & 0.1 & 0.2516$\pm$0.0011 & 0.211 & 1.2 & 74.9 & 81.1 & 75.5 \\
+ & 0.3 & 0.2511$\pm$0.0015 & 0.201 & 0.8 & 73.4 & 80.9 & 75.6 \\
+ & 1 & 0.2517$\pm$0.0010 & 0.146 & 1.4 & 70.7 & 77.1 & 73.2 \\
+ & 3 & 0.2509$\pm$0.0011 & 0.098 & 1.3 & \textbf{55.8} & \textbf{66.0} & \textbf{61.3} \\
+\midrule
+Confusion & 0.03 & 0.2521$\pm$0.0006 & 0.208 & 1.6 & 69.5 & 76.7 & 71.6 \\
+ & 0.1 & 0.2516$\pm$0.0007 & 0.183 & 1.0 & 74.0 & 80.5 & 75.6 \\
+ & 0.3 & 0.2531$\pm$0.0013 & 0.182 & 1.8 & 72.6 & 78.6 & 74.8 \\
+ & 1 & 0.2516$\pm$0.0030 & 0.186 & 1.6 & 72.4 & 80.8 & 76.4 \\
+ & 3 & 0.2518$\pm$0.0062 & 0.162 & 1.0 & 74.1 & 81.5 & 74.2 \\
+\bottomrule
+\end{tabular}
+\caption{DEC. Ticker share is the fraction of correction variance explained by company before adding STPEV. We test the adversary and probes on the same 450 calls. MLP and MLP-2 have one and two hidden layers. MSE shows mean $\pm$ standard deviation over seeds.}
+\label{tab:m3}
+\end{table}

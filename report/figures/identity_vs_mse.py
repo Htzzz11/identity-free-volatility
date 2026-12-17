@@ -1,5 +1,5 @@
 """Figure: MSE against the share of prediction variance explained by the ticker.
-Reads report/numbers/dec_2021_2023.csv. To add M1 or M3, add a row there and a label here.
+Reads report/numbers/dec_2021_2023.csv. Exclude residual models whose forecasts add STPEV back.
 Run from the repo root: uv run --with matplotlib python report/figures/identity_vs_mse.py"""
 import csv
 from pathlib import Path
@@ -22,6 +22,8 @@ fig, ax = plt.subplots(figsize=(5.4, 3.2))
 ax.axvline(0.358, color=MUTED, lw=1, ls=(0, (4, 3)), zorder=1)
 ax.text(0.35, 0.2375, "true labels", color=MUTED, ha="right", va="bottom", fontsize=8)
 for r in csv.DictReader(open(HERE.parent / "numbers" / "dec_2021_2023.csv")):
+    if r["model"] not in LABELS:
+        continue
     name, dx, dy, ha = LABELS[r["model"]]
     x, y, ours = float(r["tickerR2"]), float(r["mse"]), name.startswith("Ours")
     ax.scatter(x, y, s=46, color=BLUE if ours else GRAY, marker="D" if ours else "o", edgecolor="white", lw=1, zorder=3)

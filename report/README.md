@@ -23,7 +23,8 @@ everyone's agent) works on this branch. Built from the official template.
 3. Open items are `\todo{Owner}{...}` and `\tbd` (red in the PDF). List them with
    `grep -rnE '\\(todo|tbd)' report/sections`. Delete the macro when the item is done.
 4. Only write numbers that come from a saved prediction file or a script in this repo. Never
-   fill a gap with an estimate. DEC numbers: `uv run python report/numbers/make_numbers.py`.
+   fill a gap with an estimate. Check DEC numbers with `uv run python report/numbers/make_numbers.py --preview`.
+   Omit `--preview` to replace the shared CSVs only when all prediction files are available.
 5. Never commit transcript text, or anything under `data/` or `results/`. This repo is public.
 6. Build: `cd report && tectonic main.tex` (or upload the folder to Overleaf). The PDF is not in git.
 
@@ -35,17 +36,12 @@ Owners follow the split in the proposal. Change them if that is wrong.
 |:--|:--|:--|
 | Shawn | End-to-end M2 and its control: 3 seeds on 4 test quarters, running until 15 December | `05_results`, `07` |
 | Shawn | Architecture diagram (optional) | `03_approach` |
-| Tianzhi | M3 results over lambda: probes, residual MSE, ticker R2, whether H2 holds | `05_results` |
-| Tianzhi | Standard model on the final probe split | `05_results` |
-| Tianzhi | M3 training details | `03_approach`, `04_experiments` |
-| Tianzhi | Error analysis: sector, example calls, the 2022 quarters | `06_analysis` |
 | Songhan | Abstract, introduction, final pass on length and wording | `00`, `01` |
-| All | Conclusion, own line in team contributions | `07`, `08` |
+| All | Review conclusion and contributions after end-to-end M2 | `07`, `08` |
 
-Promised in the milestone but not in the draft yet. Do them or say in one line why not:
-probe control task and MDL, unseen-company split, Diebold-Mariano tests (the draft has
-intervals from resampling companies instead). Name masking: the TF-IDF run with a shared
-vocabulary is a partial answer.
+The conclusion covers probe controls, description length, the choice of company
+resampling and testing on new companies. The shared-vocabulary TF-IDF run only
+partly addresses name masking. M3 covers frozen DeBERTa on DEC only.
 
 ## Correction to the milestone
 
@@ -65,5 +61,6 @@ frozen model. The final number, with 3 seeds each, is **7 of 12**. The MSE value
 | Table 2 (STRUX) | `scripts/run_baselines.py --corpus strux` |
 | Table 3 (M1 and M2, ridge) | `scripts/analysis/m2.py openai` |
 | Table 4 (erasure) | `scripts/analysis/erasure.py`, PR #5 |
-| Table 4 (77.3% and 83.3%) | `scripts/probe_ticker.py`, PR #3 |
+| Tables 4 and 5, matched frozen control and M3 | `scripts/run_m3.py --corpus dec --report` on `tianzhi/m3-adversarial` (commit `34ff68a`) |
+| Table 6, sectors, quarterly errors and M3 intervals | `scripts/analysis/m3_diagnostics.py --model m3_l0.3` on the same branch |
 | Ticker R2 of the true labels | `scripts/analysis/r2.py` |

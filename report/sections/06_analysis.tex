@@ -4,12 +4,32 @@
 \begin{figure}[t]
 \centering
 \includegraphics[width=0.72\textwidth]{figures/identity_vs_mse.pdf}
-\caption{Error against reliance on identity on DEC. The dashed vertical line marks the share of variance that the ticker explains in the true labels (0.36).}
+\caption{DEC forecasts on the raw target. The dashed line marks the ticker share of label variance (0.36). We omit residual models because their forecasts include STPEV.}
 \label{fig:identity}
 \end{figure}
 
-\textbf{Lower error goes with more identity.} Figure~\ref{fig:identity} places every model by its error and by the share of its predictions that the ticker explains. Models with a lower MSE tend to lie further to the right. Fine-tuning moves our model in this direction. A useful identity-free model would instead appear at the lower left. We leave out the M1 models, whose predictions contain the company mean. \todo{Tianzhi}{add M3 on the raw target, if it is run.}
+\textbf{When did fine-tuning help?} Fine-tuning lowered error as forecasts clustered more closely by firm (Figure~\ref{fig:identity}). The end-to-end model beat STPEV only in 2022 Q1, Q2 and Q4, the three largest increases in mean DEC log volatility over company history. To separate a shift shared by firms from differences between them, we split quarterly MSE into squared average error and error variance across firms for each seed and horizon. In 2022 Q2 the model tracked the average better than STPEV (squared average error fell by 0.0445), even as error variance rose by 0.0264.
 
-\textbf{Where fine-tuning helps.} The end-to-end model beats STPEV in three quarters, all in 2022 (Q1, Q2 and Q4). \todo{Tianzhi}{check whether these are the quarters where market-wide volatility moved away from its history. If so, the gain is about the date and not the company or the call.}
+\textbf{Where did M3 improve?} Reversal at $\lambda=0.3$ beat STPEV in all four quarters of 2022 and none of the other eight. The gain ranged from 0.0002 in Q3 to 0.0171 in Q2. Across all quarters, lower squared average error accounted for 0.0010 of the 0.0013 MSE reduction. Excluding 2022 Q2 put M3 behind STPEV by 0.0002. M3 improved on STPEV in six of eleven sectors, each with only seven to nine firms.
 
-\textbf{Error analysis.} \todo{Tianzhi}{(1) error by sector; (2) prepared remarks against Q\&A, if time allows; (3) two or three calls where the identity-free model departs most from the company mean, with a short description of what was said and whether the move was right. Describe the calls in our own words: transcripts may not be redistributed.}
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{@{}llrrr@{}}
+\toprule
+Company & Call date & M3 correction & Actual residual & $\Delta$MSE \\
+\midrule
+Caterpillar & 28 Jan 2022 & $-0.225$ & $+0.110$ & $+0.126$ \\
+Pfizer & 3 May 2022 & $+0.200$ & $+0.142$ & $-0.019$ \\
+Philip Morris & 21 Apr 2022 & $+0.196$ & $+0.172$ & $-0.025$ \\
+Altria & 28 Apr 2022 & $-0.195$ & $-0.295$ & $-0.114$ \\
+Home Depot & 16 Aug 2022 & $-0.193$ & $+0.273$ & $+0.155$ \\
+\bottomrule
+\end{tabular}
+\caption{Five largest M3 corrections ($\lambda=0.3$) by mean absolute size across horizons after averaging seeds. The correction and residual are predicted and actual deviations from STPEV. Negative $\Delta$MSE means M3 reduced error across seeds and horizons on average.}
+\label{tab:calls}
+\end{table}
+
+\begin{samepage}
+\textbf{What did the calls say?} Caterpillar and Altria both discussed inflation and received large downward corrections (Table~\ref{tab:calls}). At Caterpillar, supply disruptions and freight costs squeezed margins despite strong demand. Volatility exceeded its historical mean, so M3 increased the error. Altria reaffirmed earnings guidance despite falling cigarette volumes. Here M3 captured part of the decline in volatility. Pfizer discussed the rollout of Paxlovid. M3 predicted log volatility 0.200 above Pfizer's mean and overshot the actual increase of 0.142. We cannot tell which remarks drove these forecasts.
+\par\end{samepage}
