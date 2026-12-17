@@ -55,7 +55,7 @@ frozen model. The final number, with 3 seeds each, is **7 of 12**. The MSE value
 |:--|:--|
 | Table 1, Figure 1, intervals, quarter counts | `report/numbers/make_numbers.py` |
 | End-to-end M1 and frozen M1 (Table 1), ticker share of the predicted residual | `report/numbers/make_numbers.py` |
-| End-to-end M2 and its control on four test quarters | `report/numbers/make_numbers_m2.py` |
+| End-to-end M2 and its control: 12 quarters with seeds 2021 and 2022, four quarters with seed 2023 too | `report/numbers/make_numbers_m2.py` (`12q`, `4q`) |
 | Frozen M2 and its control (Table 1), TF-IDF follow-up | `docs/results_m1_m2_tfidf.md` (PR #8) |
 | Table 2, our frozen model on STRUX | `scripts/run_hier.py --corpus strux` |
 | Shrunk STPEV with the weight chosen on validation | `report/numbers/stpev_shrink_val.py` |
