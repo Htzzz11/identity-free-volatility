@@ -1,5 +1,5 @@
 % Not counted in the page limit. Each person checks their own sentence.
 \paragraph{Team contributions}
-\textbf{Songhan Wu} built the data and label pipeline, the baselines and the frozen-embedding analyses (ticker probe, M1 and M2 with ridge), tuned the shrunk company mean on validation data, and ran the end-to-end training on the cloud GPU.
+\textbf{Songhan Wu} built the data and label pipeline, the baselines and the frozen-embedding analyses (ticker probe, M1 and M2 with ridge), built the STRUX volatility labels, set up the GCP training environment (bf16 autocast and gradient checkpointing), and ran the end-to-end training on the cloud GPU. Wu also assembled and edited the report.
 \textbf{Yanshengtian Dong} built the hierarchical model with its frozen and end-to-end training pipelines. In that model, Dong added the residual target (M1) and the two-call models (M2 and its control), and ran their training on the cloud GPU. Dong also wrote the TF-IDF follow-up and the shrunk company mean.
 \textbf{Tianzhi Hou} implemented the M3 adversarial training framework, evaluated LEACE and INLP, probed learned call vectors for ticker identity and analyzed forecast errors by quarter, sector and call.
