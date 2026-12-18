@@ -1,11 +1,12 @@
-# Project Summary: Same Company, Different Quarter
+# Original proposal for Same Company, Different Quarter
 
 **Isolating call-specific volatility signal in earnings call transcripts**
 COMS 4705 (NLP), Columbia, Fall 2026 · Yanshengtian Dong · Songhan Wu · Tianzhi Hou
 Requested mentor: Tianyi Lorena Yan
 
-This document summarizes the project proposal. Section 10 adds what we learned
-after downloading DEC; everything before it follows the proposal.
+This archive records the [original project proposal](COMS4705_Proposal_Dong_Wu_Hou.pdf).
+Sections 1–9 describe the initial plan. Section 10 records early observations
+from DEC. For the current setup and experiments, see the [project README](../../README.md).
 
 ---
 

@@ -5,6 +5,8 @@ COMS 4705 (Natural Language Processing), Columbia, Fall 2026.
 
 Yanshengtian Dong · Songhan Wu · Tianzhi Hou
 
+[Original proposal](docs/proposal/) · [Milestone report](docs/milestone/main.pdf) · [M3 experiments](#m3-experiments)
+
 ## Question
 
 Yu, Liu and He (ACL Findings 2025) show that transcript models for
@@ -65,3 +67,32 @@ on DEC's frozen OpenAI embeddings. Each model writes
 lv30`); `evaluate.summarize` scores every model found there with the same
 metrics, so new models only need to write that file. Splits come from
 `data.load_corpus(name)`: `corpus.masks("2021Q1")` gives train / val / test masks.
+
+## M3 experiments
+
+M3 trains a ticker classifier alongside the volatility model. We then fit a
+fresh classifier to see how much company identity remains in the call vectors.
+On DEC, the training classifier identified the company on 1.3% of held-out
+calls with gradient reversal at λ = 3. A fresh MLP identified it on 66.0%
+of the same calls, down from 91.0% for the matched M1 control. For all ten
+M3 settings, the 95% bootstrap interval for the difference in forecast MSE
+relative to STPEV included zero.
+
+After setup, cache the frozen DeBERTa vectors and run both objectives.
+The default grid includes the M1 control (λ = 0) and seeds 2021–2023.
+Completed runs are skipped, so both objectives share the same control.
+
+```bash
+uv run python scripts/encode_chunks.py --corpus dec
+uv run python scripts/run_m3.py --corpus dec
+uv run python scripts/run_m3.py --corpus dec --adv-loss confusion
+```
+
+To inspect saved results without retraining, run the following commands.
+The first reports rolling forecasts and identity probes. The second compares
+forecast errors with M1 and STPEV over 12 quarters from 2021 through 2023.
+
+```bash
+uv run python scripts/run_m3.py --corpus dec --report
+uv run python scripts/analysis/m3_diagnostics.py
+```
